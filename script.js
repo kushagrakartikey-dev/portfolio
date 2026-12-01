@@ -934,7 +934,7 @@
     // Render only while on screen and while the tab is visible
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (entries) {
-        stage.onScreen = entries[0].isIntersecting;
+        stage.onScreen = entries[entries.length - 1].isIntersecting;
         if (stage.onScreen) stage.requestRender();
       }).observe(host);
     }
@@ -949,6 +949,35 @@
       host.classList.add('is-unavailable');
     });
     return stage;
+  }
+
+  /** Build lazy Three.js stages reliably on intersection, rapid scroll jumps, or hash navigation. */
+  function observeStageStart(host, start) {
+    var done = false, io = null, timer = 0;
+    function trigger() {
+      if (done) return;
+      done = true;
+      if (io) io.disconnect();
+      window.removeEventListener('scroll', check);
+      start();
+    }
+    function check() {
+      if (done) return;
+      var r = host.getBoundingClientRect();
+      var vh = window.innerHeight || 900;
+      if (r.top < vh + 1100 && r.bottom > -1100) trigger();
+    }
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) trigger();
+      }, { rootMargin: '1100px 0px' });
+      io.observe(host);
+    }
+    window.addEventListener('scroll', function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, 60);
+    }, { passive: true });
+    check();
   }
 
   /**
@@ -1219,6 +1248,43 @@
       new THREE.MeshBasicMaterial({ color: 0x0B1D44 })
     ));
 
+    // Structural 3D geodesic graticule and dual inclined orbital telemetry rings
+    var gratMat = new THREE.MeshBasicMaterial({ color: 0x3898FF, transparent: true, opacity: 0.085, depthWrite: false });
+    var ring1Geo = new THREE.TorusGeometry(R * 1.001, 0.0015, 6, 96);
+    for (var gi = 0; gi < 3; gi++) {
+      var mer = new THREE.Mesh(ring1Geo, gratMat);
+      mer.rotation.y = (gi * Math.PI) / 3;
+      spin.add(mer);
+    }
+    [-0.45, 0, 0.45].forEach(function (latRad) {
+      var latR = R * 1.002 * Math.cos(latRad);
+      var latRing = new THREE.Mesh(new THREE.TorusGeometry(latR, 0.0014, 6, 96), gratMat);
+      latRing.rotation.x = Math.PI / 2;
+      latRing.position.y = R * 1.002 * Math.sin(latRad);
+      spin.add(latRing);
+    });
+    var orbitSpecs = [
+      { rad: R * 1.24, tube: 0.0028, color: 0x64D2FF, op: 0.24, rot: [0.42, 0.22, 0.16] },
+      { rad: R * 1.33, tube: 0.0022, color: 0x4D8DFF, op: 0.18, rot: [-0.36, -0.18, 0.44] }
+    ];
+    var satGeo = new THREE.OctahedronGeometry(0.014, 0);
+    orbitSpecs.forEach(function (spec) {
+      var grp = new THREE.Group();
+      grp.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+      grp.add(new THREE.Mesh(
+        new THREE.TorusGeometry(spec.rad, spec.tube, 8, 128),
+        new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: spec.op, depthWrite: false })
+      ));
+      var satMat = new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: Math.min(0.65, spec.op * 2.2) });
+      for (var si = 0; si < 3; si++) {
+        var ang = (si * Math.PI * 2) / 3 + 0.4;
+        var sat = new THREE.Mesh(satGeo, satMat);
+        sat.position.set(Math.cos(ang) * spec.rad, Math.sin(ang) * spec.rad, 0);
+        grp.add(sat);
+      }
+      tilt.add(grp);
+    });
+
     // Atmosphere: a halo just outside the outline that fades to nothing, and a bright rim on the
     // globe's own edge. Both add light (premultiplied, additive), so they glow over the page behind.
     var glowVertex = [
@@ -1367,12 +1433,24 @@
     // Place markers: an amber dot that lands with a small settle, and a pulsing ring flat on the surface
     var markers = {};
     var dotGeo = new THREE.SphereGeometry(0.014, 16, 12);
+    var beaconGeo = new THREE.CylinderGeometry(0.0022, 0.0055, 0.038, 8);
+    beaconGeo.translate(0, 0.019, 0);
+    var crownGeo = new THREE.OctahedronGeometry(0.0095, 0);
+    crownGeo.translate(0, 0.044, 0);
     var ringGeo = new THREE.RingGeometry(0.018, 0.026, 40);
     var zAxis = new THREE.Vector3(0, 0, 1);
+    var yAxis = new THREE.Vector3(0, 1, 0);
     Object.keys(PLACES).forEach(function (key, order) {
       var p = PLACES[key];
       var pos = toVec3(p.lat, p.lon, R * 1.004);
-      var dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: COLOR_PLACE, transparent: true, opacity: 0 }));
+      var norm = pos.clone().normalize();
+      var dotMat = new THREE.MeshBasicMaterial({ color: COLOR_PLACE, transparent: true, opacity: 0 });
+      var dot = new THREE.Mesh(dotGeo, dotMat);
+      var beacon = new THREE.Mesh(beaconGeo, dotMat);
+      var crown = new THREE.Mesh(crownGeo, dotMat);
+      beacon.add(crown);
+      beacon.quaternion.setFromUnitVectors(yAxis, norm);
+      dot.add(beacon);
       dot.position.copy(pos);
       spin.add(dot);
 
@@ -1649,15 +1727,7 @@
         warn('roadmap', err);
       });
     }
-    // Build shortly before the model scrolls into view
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) { io.disconnect(); start(); }
-      }, { rootMargin: '800px 0px' });
-      io.observe(host);
-    } else {
-      start();
-    }
+    observeStageStart(host, start);
   }
 
   function buildRoadmap(host) {
@@ -1806,6 +1876,20 @@
     farmGeo.setAttribute('aAlpha', new THREE.Float32BufferAttribute(farmAlpha, 1));
     world.add(new THREE.Points(farmGeo, dotMaterial(C.farm, 0.03, 0.22)));
 
+    // 3D topographic contour mesh grounding the smallholder highlands
+    var hillGeo = new THREE.PlaneGeometry(FARM.rx * 2.25, FARM.rz * 2.25, 32, 32);
+    hillGeo.rotateX(-Math.PI / 2);
+    var hillPos = hillGeo.attributes.position;
+    for (var hi = 0; hi < hillPos.count; hi++) {
+      var hx = hillPos.getX(hi) + FARM.x;
+      var hz = hillPos.getZ(hi) + FARM.z;
+      hillPos.setXYZ(hi, hx, terrain(hx, hz) * 0.94, hz);
+    }
+    hillPos.needsUpdate = true;
+    world.add(new THREE.Mesh(hillGeo, new THREE.MeshBasicMaterial({
+      color: C.farm, wireframe: true, transparent: true, opacity: 0.11, depthWrite: false
+    })));
+
     // Washing stations: one row across the flow. The three nearest are in place (solid);
     // the three beyond are the recommended expansion (dashed outline).
     var bodyGeo = new THREE.BoxGeometry(ST.w, ST.h, ST.d);
@@ -1817,6 +1901,10 @@
     roofShape.lineTo(-ST.w / 2 - 0.02, 0);
     var roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: ST.d + 0.04, bevelEnabled: false });
     roofGeo.translate(0, ST.h, -(ST.d + 0.04) / 2);
+    var siloGeo = new THREE.CylinderGeometry(0.064, 0.068, ST.h * 1.32, 16);
+    siloGeo.translate(ST.w / 2 + 0.09, (ST.h * 1.32) / 2, -ST.d * 0.22);
+    var hopperGeo = new THREE.ConeGeometry(0.072, 0.065, 16);
+    hopperGeo.translate(ST.w / 2 + 0.09, ST.h * 1.32 + 0.032, -ST.d * 0.22);
 
     var stations = [];
     var total = ROADMAP.stationsNow + ROADMAP.stationsRecommended;
@@ -1828,11 +1916,14 @@
       var mat = recommended
         ? faceMaterial(C.ghostTop, C.ghostLit, C.ghostShade)
         : faceMaterial(C.solidTop, C.solidLit, C.solidShade);
+      var edgeCol = recommended ? C.ghostEdge : C.solidEdge;
       var lines = [
-        edges(bodyGeo, recommended ? C.ghostEdge : C.solidEdge, recommended),
-        edges(roofGeo, recommended ? C.ghostEdge : C.solidEdge, recommended)
+        edges(bodyGeo, edgeCol, recommended),
+        edges(roofGeo, edgeCol, recommended),
+        edges(siloGeo, edgeCol, recommended),
+        edges(hopperGeo, edgeCol, recommended)
       ];
-      g.add(new THREE.Mesh(bodyGeo, mat), new THREE.Mesh(roofGeo, mat), lines[0], lines[1]);
+      g.add(new THREE.Mesh(bodyGeo, mat), new THREE.Mesh(roofGeo, mat), new THREE.Mesh(siloGeo, mat), new THREE.Mesh(hopperGeo, mat), lines[0], lines[1], lines[2], lines[3]);
       world.add(g);
       stations.push({
         group: g, mat: mat, lines: lines, recommended: recommended, z: sz,
@@ -1904,6 +1995,43 @@
     euRing.rotation.x = -Math.PI / 2;
     euRing.position.set(euAt.x, 0.004, euAt.z);
     world.add(euDot, euRing);
+
+    // Architectural 3D EU customs port arch and berth slab framing the market endpoint
+    var archMat = new THREE.LineBasicMaterial({ color: C.ghostEdge, transparent: true, opacity: 0.42 });
+    var archPillar = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.055, 0.34, 0.055));
+    [-0.18, 0.18].forEach(function (dz) {
+      var pLine = new THREE.LineSegments(archPillar, archMat);
+      pLine.position.set(euAt.x, 0.17, euAt.z + dz);
+      world.add(pLine);
+    });
+    var archBeam = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.08, 0.045, 0.46)), archMat);
+    archBeam.position.set(euAt.x, 0.36, euAt.z);
+    var berth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.015, 0.56),
+      new THREE.MeshBasicMaterial({ color: mixHex(NAVY, CYAN, 0.22), transparent: true, opacity: 0.45 })
+    );
+    berth.position.set(euAt.x, 0.007, euAt.z);
+    world.add(archBeam, berth);
+
+    // Stylized 3D export cargo vessel docked beside the EU port arch
+    var vessel = new THREE.Group();
+    vessel.position.set(euAt.x + 0.44, 0, euAt.z);
+    var hullGeo = new THREE.BoxGeometry(0.56, 0.09, 0.22);
+    var deckGeo = new THREE.BoxGeometry(0.14, 0.14, 0.18);
+    var cargoGeo = new THREE.BoxGeometry(0.32, 0.075, 0.16);
+    var vMat = faceMaterial(C.ghostTop, C.ghostLit, C.ghostShade, 10);
+    vMat.uniforms.uOpacity.value = 0.85;
+    var hull = new THREE.Mesh(hullGeo, vMat);
+    hull.position.set(0, 0.045, 0);
+    hull.add(new THREE.LineSegments(new THREE.EdgesGeometry(hullGeo, 20), archMat));
+    var bridge = new THREE.Mesh(deckGeo, vMat);
+    bridge.position.set(0.18, 0.16, 0);
+    bridge.add(new THREE.LineSegments(new THREE.EdgesGeometry(deckGeo, 20), archMat));
+    var deckCargo = new THREE.Mesh(cargoGeo, vMat);
+    deckCargo.position.set(-0.07, 0.125, 0);
+    deckCargo.add(new THREE.LineSegments(new THREE.EdgesGeometry(cargoGeo, 20), archMat));
+    vessel.add(hull, bridge, deckCargo);
+    world.add(vessel);
 
     // Flow: amber dots from individual farms into the stations in place, on to the stack, then out to market
     var FARM_FLOW = 44, ROAD_FLOW = 3, LANE_FLOW = 6;
@@ -2164,14 +2292,7 @@
         warn('yard', err);
       });
     }
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) { io.disconnect(); start(); }
-      }, { rootMargin: '800px 0px' });
-      io.observe(host);
-    } else {
-      start();
-    }
+    observeStageStart(host, start);
   }
 
   function buildYard(host) {
@@ -2246,6 +2367,40 @@
     })));
     pad(L * 2 + GAP + 0.36, W + 0.5, STACK_X);
     pad(L + 0.6, W + 0.5, PICK_X);
+
+    // 3D port crane steel rails, sleepers, dockside logistics shed, silos and quay bollards
+    var railMat = face(mixHex(NAVY_700, SOFT, 0.38));
+    [-1, 1].forEach(function (sz) {
+      block(LEG_X * 2 + 1.1, 0.036, 0.06, 0, 0.018, sz * LEG_Z, railMat);
+    });
+    for (var rx = -LEG_X - 0.3; rx <= LEG_X + 0.31; rx += 0.65) {
+      block(0.08, 0.018, LEG_Z * 2 + 0.22, rx, 0.009, 0, railMat);
+    }
+    var horizonMat = face(mixHex(NAVY_950, NAVY_700, 0.42));
+    var shedEdge = new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.22 });
+    var shedMesh = block(2.6, 0.85, 0.8, -1.35, 0.425, -1.62, horizonMat);
+    shedMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.6, 0.85, 0.8), 20), shedEdge));
+    [1.15, 1.85].forEach(function (sx) {
+      var siloM = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.15, 20), horizonMat);
+      siloM.position.set(sx, 0.575, -1.62);
+      siloM.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.26, 0.26, 1.15, 20), 24), shedEdge));
+      world.add(siloM);
+    });
+    block(8.4, 0.05, 0.14, 0, 0.025, 1.68, railMat);
+    [-2.8, -0.9, 1.0, 2.9].forEach(function (bx) {
+      var bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.13, 12), railMat);
+      bollard.position.set(bx, 0.065, 1.68);
+      world.add(bollard);
+    });
+    // 3D Harbor Floodlight Towers flanking the terminal back edge
+    var lampMat = new THREE.MeshBasicMaterial({ color: ACCENT });
+    [-3.75, 3.75].forEach(function (tx) {
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.048, 3.85, 10), railMat);
+      mast.position.set(tx, 1.925, -1.68);
+      var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), lampMat);
+      lamp.position.set(tx, 3.88, -1.62);
+      world.add(mast, lamp);
+    });
 
     // Gantry crane: two portal frames joined by girders. The moving parts, trolley and spreader, are amber.
     var steel = face(mixHex(NAVY_700, SOFT, 0.55));
@@ -2473,6 +2628,127 @@
     stage.requestRender();
   }
 
+  /* ==========================================================================
+     Strategy operations polyhedron (three.js)
+     Architectural 3D model pairing an obsidian octahedron lattice, an amber
+     leverage core, four color-coded pillar vertices, and precision gimbal
+     rings. Draggable and pointer-responsive; static under reduced motion.
+     ========================================================================== */
+  function initPrism() {
+    var host = document.querySelector('[data-prism]');
+    if (!host) return;
+    if (!webglAvailable()) { host.classList.add('is-unavailable'); return; }
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      loadThree().then(function () { buildPrism(host); }).catch(function (err) {
+        host.classList.add('is-unavailable');
+        warn('prism', err);
+      });
+    }
+    observeStageStart(host, start);
+  }
+
+  function buildPrism(host) {
+    var THREE = window.THREE;
+    var stage = createStage(host, 28);
+    var scene = stage.scene, camera = stage.camera;
+    var world = new THREE.Group();
+    scene.add(world);
+
+    var outerGeo = new THREE.OctahedronGeometry(1.12, 0);
+    world.add(new THREE.Mesh(outerGeo, new THREE.MeshBasicMaterial({
+      color: 0x0E2247, transparent: true, opacity: 0.48, depthWrite: false
+    })));
+    world.add(new THREE.LineSegments(
+      new THREE.EdgesGeometry(outerGeo, 10),
+      new THREE.LineBasicMaterial({ color: 0x64D2FF, transparent: true, opacity: 0.78 })
+    ));
+
+    var coreGeo = new THREE.TetrahedronGeometry(0.56, 0);
+    world.add(new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({
+      color: 0x1D3B70, transparent: true, opacity: 0.65
+    })));
+    world.add(new THREE.LineSegments(
+      new THREE.EdgesGeometry(coreGeo, 10),
+      new THREE.LineBasicMaterial({ color: 0xFFB648, transparent: true, opacity: 0.92 })
+    ));
+
+    var nodeCoords = [[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]];
+    var nodeColors = [0x2997FF, 0x64D2FF, 0x34D399, 0xFFB648];
+    var nodeGeo = new THREE.SphereGeometry(0.075, 16, 12);
+    var haloGeo = new THREE.RingGeometry(0.105, 0.128, 32);
+    var nodeVecs = [], strutPts = [];
+    nodeCoords.forEach(function (c, idx) {
+      var v = new THREE.Vector3(c[0], c[1], c[2]).normalize().multiplyScalar(1.16);
+      nodeVecs.push(v);
+      var m = new THREE.Mesh(nodeGeo, new THREE.MeshBasicMaterial({ color: nodeColors[idx] }));
+      m.position.copy(v);
+      var ring = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({
+        color: nodeColors[idx], transparent: true, opacity: 0.45, side: THREE.DoubleSide
+      }));
+      ring.position.copy(v);
+      ring.lookAt(0, 0, 0);
+      world.add(m, ring);
+      strutPts.push(new THREE.Vector3(0, 0, 0), v);
+    });
+    for (var ni = 0; ni < nodeVecs.length; ni++) {
+      for (var nj = ni + 1; nj < nodeVecs.length; nj++) strutPts.push(nodeVecs[ni], nodeVecs[nj]);
+    }
+    world.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(strutPts),
+      new THREE.LineBasicMaterial({ color: 0x4D8DFF, transparent: true, opacity: 0.55 })
+    ));
+
+    var g1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.4, 0.01, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0x4D8DFF, transparent: true, opacity: 0.44 })
+    );
+    g1.rotation.set(0.45, 0.25, 0);
+    var tickGeo = new THREE.BoxGeometry(0.024, 0.055, 0.024);
+    var tickMat = new THREE.MeshBasicMaterial({ color: 0x64D2FF, transparent: true, opacity: 0.6 });
+    for (var ti = 0; ti < 12; ti++) {
+      var ta = (ti * Math.PI * 2) / 12;
+      var tick = new THREE.Mesh(tickGeo, tickMat);
+      tick.position.set(Math.cos(ta) * 1.4, Math.sin(ta) * 1.4, 0);
+      tick.rotation.z = ta;
+      g1.add(tick);
+    }
+    var g2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.56, 0.008, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0x64D2FF, transparent: true, opacity: 0.30 })
+    );
+    g2.rotation.set(-0.5, 0.7, 0.35);
+    var baseDisc = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 1.45, 32, 3),
+      new THREE.MeshBasicMaterial({ color: 0x2997FF, wireframe: true, transparent: true, opacity: 0.12 })
+    );
+    baseDisc.rotation.x = -Math.PI / 2;
+    baseDisc.position.y = -1.24;
+    world.add(g1, g2, baseDisc);
+
+    var turn = dragToTurn(host, stage, { az: 0.7, down: -0.45, up: 0.45 });
+    var baseAz = 28 * DEG, baseEl = 20 * DEG, dist = 6.2;
+    stage.animating = function () { return !reducedMotion() || turn.moving(); };
+
+    var clock = 0, dir = new THREE.Vector3();
+    stage.update = function (dt) {
+      var still = reducedMotion();
+      clock += dt;
+      turn.step(dt, still);
+      var az = baseAz + turn.az + turn.leanX * 0.06 + (still ? 0 : clock * 0.22);
+      var el = clamp(baseEl + turn.el + turn.leanY * 0.04, -55 * DEG, 55 * DEG);
+      dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      camera.position.copy(dir).multiplyScalar(dist);
+      camera.lookAt(0, 0, 0);
+    };
+
+    stage.resize();
+    host.classList.add('is-ready');
+    stage.requestRender();
+  }
+
   /* ---------- Boot ---------- */
   safely('header', initHeader);
   safely('menu', initMenu);
@@ -2495,4 +2771,5 @@
   safely('globe', initGlobe);
   safely('roadmap', initRoadmap);
   safely('yard', initYard);
+  safely('prism', initPrism);
 })();
