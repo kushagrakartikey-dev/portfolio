@@ -953,7 +953,7 @@
 
   /** Build lazy Three.js stages reliably on intersection, rapid scroll jumps, or hash navigation. */
   function observeStageStart(host, start) {
-    var done = false, io = null, timer = 0;
+    var done = false, io = null;
     function trigger() {
       if (done) return;
       done = true;
@@ -973,10 +973,7 @@
       }, { rootMargin: '1100px 0px' });
       io.observe(host);
     }
-    window.addEventListener('scroll', function () {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(check, 60);
-    }, { passive: true });
+    window.addEventListener('scroll', check, { passive: true });
     check();
   }
 
@@ -2749,6 +2746,246 @@
     stage.requestRender();
   }
 
+  /* ==========================================================================
+     Industries 3D 4-quadrant supply cluster skyline (three.js)
+     Sixteen extruded architectural towers in four sector quadrants resting on
+     a blueprint plinth, bridged overhead by curved routing conduits with live
+     pulses. Distinct from Strategy; interactive via drag & pointer lean.
+     ========================================================================== */
+  function initSectors() {
+    var host = document.querySelector('[data-sectors]');
+    if (!host) return;
+    if (!webglAvailable()) { host.classList.add('is-unavailable'); return; }
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      loadThree().then(function () { buildSectors(host); }).catch(function (err) {
+        host.classList.add('is-unavailable');
+        warn('sectors', err);
+      });
+    }
+    observeStageStart(host, start);
+  }
+
+  function buildSectors(host) {
+    var THREE = window.THREE;
+    var stage = createStage(host, 28);
+    var scene = stage.scene, camera = stage.camera;
+    var world = new THREE.Group();
+    world.position.y = -0.35;
+    scene.add(world);
+
+    // Isometric blueprint plinth grid
+    var plinth = new THREE.GridHelper(3.4, 14, 0x2997FF, 0x162A4C);
+    plinth.material.transparent = true;
+    plinth.material.opacity = 0.28;
+    world.add(plinth);
+    world.add(new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(3.4, 0.04, 3.4)),
+      new THREE.LineBasicMaterial({ color: 0x2997FF, transparent: true, opacity: 0.32 })
+    ));
+
+    // Four domain quadrants × 4 extruded architectural pillars (16 total)
+    var clusters = [
+      { cx: -0.95, cz: -0.88, color: 0x2997FF, heights: [0.92, 0.64, 0.78, 0.52] },
+      { cx: 0.95,  cz: -0.88, color: 0xFFB648, heights: [0.68, 0.96, 0.58, 0.82] },
+      { cx: -0.95, cz: 0.88,  color: 0x22D3EE, heights: [0.80, 0.56, 0.94, 0.70] },
+      { cx: 0.95,  cz: 0.88,  color: 0x34D399, heights: [0.62, 0.84, 0.54, 0.90] }
+    ];
+    var caps = [];
+    var padGeo = new THREE.BoxGeometry(1.18, 0.03, 1.12);
+    var padMat = new THREE.MeshBasicMaterial({ color: 0x0C1A36, transparent: true, opacity: 0.65 });
+    var offsets = [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]];
+    var capGeo = new THREE.BoxGeometry(0.14, 0.05, 0.14);
+
+    clusters.forEach(function (cl, q) {
+      var pad = new THREE.Mesh(padGeo, padMat);
+      pad.position.set(cl.cx, 0.015, cl.cz);
+      pad.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(padGeo),
+        new THREE.LineBasicMaterial({ color: cl.color, transparent: true, opacity: 0.35 })
+      ));
+      world.add(pad);
+
+      var edgeMat = new THREE.LineBasicMaterial({ color: cl.color, transparent: true, opacity: 0.85 });
+      var bodyMat = face(mixHex(0x0B1426, cl.color, 0.55));
+      var capMat = new THREE.MeshBasicMaterial({ color: cl.color });
+
+      offsets.forEach(function (off, i) {
+        var h = cl.heights[i];
+        var boxGeo = new THREE.BoxGeometry(0.24, h, 0.24);
+        var pillar = new THREE.Mesh(boxGeo, bodyMat);
+        pillar.position.set(cl.cx + off[0], h / 2 + 0.03, cl.cz + off[1]);
+        pillar.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo, 20), edgeMat));
+        world.add(pillar);
+
+        var cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.set(cl.cx + off[0], h + 0.14, cl.cz + off[1]);
+        world.add(cap);
+        caps.push({ mesh: cap, baseY: h + 0.14, phase: q * 0.9 + i * 0.55 });
+      });
+    });
+
+    function face(hex) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTop: { value: srgb(THREE, mixHex(hex, 0xFFFFFF, 0.22)) },
+          uLit: { value: srgb(THREE, hex) },
+          uShade: { value: srgb(THREE, mixHex(hex, 0x060B18, 0.45)) },
+          uOpacity: { value: 0.92 },
+          uRibs: { value: 0 }
+        },
+        vertexShader: FACE_VERTEX,
+        fragmentShader: FACE_FRAGMENT,
+        transparent: true
+      });
+    }
+
+    // Overhead curved routing bridges joining the four quadrants
+    var pairs = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3]];
+    var packets = pairs.map(function (pr, idx) {
+      var a = clusters[pr[0]], b = clusters[pr[1]];
+      var pA = new THREE.Vector3(a.cx, 0.92, a.cz);
+      var pB = new THREE.Vector3(b.cx, 0.92, b.cz);
+      var mid = pA.clone().lerp(pB, 0.5);
+      mid.y += idx === 4 ? 0.85 : 0.48;
+      var curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
+      world.add(new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, 0.008, 6, false),
+        new THREE.MeshBasicMaterial({ color: 0x64D2FF, transparent: true, opacity: 0.34 })
+      ));
+      var pkt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.04, 12, 10),
+        new THREE.MeshBasicMaterial({ color: clusters[pr[0]].color })
+      );
+      world.add(pkt);
+      return { curve: curve, mesh: pkt, offset: idx * 0.21, speed: 0.28 + idx * 0.03 };
+    });
+
+    var turn = dragToTurn(host, stage, { az: 0.75, down: -0.32, up: 0.42 });
+    var baseAz = 34 * DEG, baseEl = 27 * DEG, dist = 6.7;
+    stage.animating = function () { return !reducedMotion() || turn.moving(); };
+
+    var clock = 0, dir = new THREE.Vector3();
+    stage.update = function (dt) {
+      var still = reducedMotion();
+      clock += dt;
+      turn.step(dt, still);
+      caps.forEach(function (c) {
+        c.mesh.position.y = c.baseY + (still ? 0 : Math.sin(clock * 1.9 + c.phase) * 0.035);
+      });
+      packets.forEach(function (pk) {
+        var u = still ? 0.5 : (clock * pk.speed + pk.offset) % 1;
+        pk.curve.getPoint(u, pk.mesh.position);
+      });
+      var az = baseAz + turn.az + turn.leanX * 0.06 + (still ? 0 : Math.sin(clock * 0.22) * 0.14);
+      var el = clamp(baseEl + turn.el + turn.leanY * 0.04, 12 * DEG, 56 * DEG);
+      dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      camera.position.copy(dir).multiplyScalar(dist);
+      camera.lookAt(0, 0.12, 0);
+    };
+
+    stage.resize();
+    host.classList.add('is-ready');
+    stage.requestRender();
+  }
+
+  /* ==========================================================================
+     Contact ambient 3D geodesic halo (three.js)
+     A subtle wireframe geodesic sphere, dual telemetry rings and softly
+     drifting points behind the Contact panel, reactive to mouse position.
+     ========================================================================== */
+  function initSignal() {
+    var host = document.querySelector('[data-signal]');
+    if (!host) return;
+    if (!webglAvailable()) { host.classList.add('is-unavailable'); return; }
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      loadThree().then(function () { buildSignal(host); }).catch(function (err) {
+        host.classList.add('is-unavailable');
+        warn('signal', err);
+      });
+    }
+    observeStageStart(host, start);
+  }
+
+  function buildSignal(host) {
+    var THREE = window.THREE;
+    var stage = createStage(host, 30);
+    var scene = stage.scene, camera = stage.camera;
+    camera.position.set(0, 0, 5.2);
+
+    var panel = host.closest('.contact__grid') || host;
+    var world = new THREE.Group();
+    world.position.set(-0.45, -0.05, 0);
+    scene.add(world);
+
+    var geoSphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.45, 2),
+      new THREE.MeshBasicMaterial({ color: 0x2997FF, wireframe: true, transparent: true, opacity: 0.13 })
+    );
+    var rA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.78, 0.008, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0x64D2FF, transparent: true, opacity: 0.24 })
+    );
+    rA.rotation.set(0.55, 0.2, 0.1);
+    var rB = new THREE.Mesh(
+      new THREE.TorusGeometry(2.05, 0.006, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0x2997FF, transparent: true, opacity: 0.16 })
+    );
+    rB.rotation.set(-0.6, -0.35, 0.45);
+    world.add(geoSphere, rA, rB);
+
+    var rand = seeded(909);
+    var pCount = 110, pPos = [];
+    for (var i = 0; i < pCount; i++) {
+      var u = rand(), v = rand();
+      var theta = u * Math.PI * 2;
+      var phi = Math.acos(2 * v - 1);
+      var rad = 1.6 + rand() * 0.85;
+      pPos.push(
+        rad * Math.sin(phi) * Math.cos(theta),
+        rad * Math.cos(phi),
+        rad * Math.sin(phi) * Math.sin(theta)
+      );
+    }
+    var ptGeo = new THREE.BufferGeometry();
+    ptGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos, 3));
+    world.add(new THREE.Points(ptGeo, new THREE.PointsMaterial({
+      color: 0x64D2FF, size: 0.032, transparent: true, opacity: 0.45, depthWrite: false
+    })));
+
+    var lean = { x: 0, y: 0, tx: 0, ty: 0 };
+    panel.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || !finePointer()) return;
+      var r = panel.getBoundingClientRect();
+      lean.tx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2;
+      lean.ty = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2;
+    });
+    panel.addEventListener('pointerleave', function () { lean.tx = 0; lean.ty = 0; });
+
+    stage.animating = function () { return !reducedMotion(); };
+    var clock = 0;
+    stage.update = function (dt) {
+      var still = reducedMotion();
+      if (!still) clock += dt;
+      var k = 1 - Math.exp(-dt * 3);
+      lean.x += ((still ? 0 : lean.tx) - lean.x) * k;
+      lean.y += ((still ? 0 : lean.ty) - lean.y) * k;
+      geoSphere.rotation.y = (still ? 0.3 : clock * 0.1) + lean.x * 0.14;
+      geoSphere.rotation.x = 0.25 + lean.y * 0.1;
+      rA.rotation.z = still ? 0.1 : clock * 0.14;
+      rB.rotation.z = still ? 0.45 : -clock * 0.09;
+    };
+
+    stage.resize();
+    host.classList.add('is-ready');
+    stage.requestRender();
+  }
+
   /* ---------- Boot ---------- */
   safely('header', initHeader);
   safely('menu', initMenu);
@@ -2772,4 +3009,6 @@
   safely('roadmap', initRoadmap);
   safely('yard', initYard);
   safely('prism', initPrism);
+  safely('sectors', initSectors);
+  safely('signal', initSignal);
 })();

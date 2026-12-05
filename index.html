@@ -37,7 +37,7 @@
 
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=20261201c">
+  <link rel="stylesheet" href="styles.css?v=20261205b">
 
   <!-- Before first paint: mark the page as scriptable (reveal styles only apply when JavaScript runs),
        and choose the motion mode. A visitor's own choice from the Animations switch wins; otherwise
@@ -136,7 +136,7 @@
             <span class="hero__line" aria-hidden="true"><span class="hero__ch">K</span><span class="hero__ch">a</span><span class="hero__ch">r</span><span class="hero__ch">t</span><span class="hero__ch">i</span><span class="hero__ch">k</span><span class="hero__ch">e</span><span class="hero__ch">y</span></span>
           </h1>
           <p class="hero__role">Supply Chain &amp; Operations Professional</p>
-          <p class="hero__location"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Delhi, India <span aria-hidden="true">|</span> Open to Relocation</p>
+          <p class="hero__location"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Delhi, India <span aria-hidden="true">|</span> <i class="hero__beacon" aria-hidden="true"></i>Open to Relocation</p>
           <p class="hero__statement">I run supply chain operations and measure every change by its result.</p>
           <div class="hero__actions">
             <a class="btn btn--accent" href="#contact" data-magnet>Contact me</a>
@@ -672,16 +672,54 @@
             </div>
             </div>
           </li>
+
+          <!-- 6. Logistics and Network Design -->
+          <li class="project project--blue reveal">
+            <div class="project__card">
+            <div class="project__media">
+              <div class="project__window" data-spin data-ui>
+                <div class="project__chrome" aria-hidden="true"><span class="project__dots"></span><span class="project__url">kushagrakartikey-dev.github.io/logistics-and-network-design</span></div>
+                <img src="assets/images/project-logistics-1200.webp"
+                     srcset="assets/images/project-logistics-640.webp 640w, assets/images/project-logistics-1200.webp 1200w"
+                     sizes="(min-width: 900px) 56vw, 92vw" width="1200" height="750" loading="lazy" decoding="async"
+                     alt="Logistics and Network Design command-center dashboard showing city metrics across Mumbai MMR, Delhi NCR, Bengaluru, Chennai and Kolkata">
+              </div>
+            </div>
+            <div class="project__body">
+              <div class="project__head">
+                <p class="project__cat">Logistics</p>
+                <p class="project__sector"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg>Pan-India 3PL networks</p>
+              </div>
+              <h3 class="project__title">Logistics and Network Design</h3>
+              <p class="project__desc">Five linked decisions across 15 facilities, 125 vehicles and five metros: CVRPTW routing, fleet sizing, warehouse slotting, 200-day SimPy DC simulation and MFC expansion.</p>
+              <dl class="impact">
+                <div class="impact__item"><dt>Last-mile routing cost</dt><dd>−<span data-count-from="0" data-count-to="28.8" data-decimals="1">28.8</span>%</dd></div>
+                <div class="impact__item"><dt>Delivery windows on time</dt><dd><span data-count-from="0" data-count-to="98.4" data-decimals="1">98.4</span>%</dd></div>
+                <div class="impact__item"><dt>Picker travel distance</dt><dd>−<span data-count-from="0" data-count-to="26.2" data-decimals="1">26.2</span>%</dd></div>
+              </dl>
+              <p class="impact__note">Modelled on synthetic data</p>
+              <p class="visually-hidden">Built with</p>
+              <ul class="tags">
+                <li>Python</li><li>OR-Tools</li><li>PuLP</li><li>SimPy</li><li>Plotly Dash</li><li>Excel</li><li>Power BI</li><li>Tableau</li>
+              </ul>
+              <div class="project__links">
+                <a class="btn btn--accent btn--small" href="https://kushagrakartikey-dev.github.io/logistics-and-network-design/" target="_blank" rel="noopener noreferrer">Live dashboard<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span class="visually-hidden"> for Logistics and Network Design (opens in a new tab)</span></a>
+                <a class="btn btn--ghost btn--small" href="https://github.com/kushagrakartikey-dev/logistics-and-network-design" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Repository<span class="visually-hidden"> for Logistics and Network Design (opens in a new tab)</span></a>
+              </div>
+            </div>
+            </div>
+          </li>
         </ul>
-        <!-- Wide screens only: where the reader is in the five, and a way to jump to any of them -->
+        <!-- Wide screens only: where the reader is in the six, and a way to jump to any of them -->
         <div class="gallery__progress glass">
-          <span class="gallery__count" aria-hidden="true"><b>1</b> / 5</span>
+          <span class="gallery__count" aria-hidden="true"><b>1</b> / 6</span>
           <ol class="gallery__steps">
             <li><button class="gallery__step" type="button" data-step="0">Planning<span class="visually-hidden">: show S&amp;OP Intelligence System</span></button></li>
             <li><button class="gallery__step" type="button" data-step="1">Inventory<span class="visually-hidden">: show Inventory Optimization &amp; Replenishment Engine</span></button></li>
             <li><button class="gallery__step" type="button" data-step="2">Sourcing<span class="visually-hidden">: show Strategic Sourcing Intelligence Engine</span></button></li>
             <li><button class="gallery__step" type="button" data-step="3">Procurement<span class="visually-hidden">: show Procurement Analytics</span></button></li>
             <li><button class="gallery__step" type="button" data-step="4">Quality<span class="visually-hidden">: show Lean Six Sigma Process Improvement Analyzer</span></button></li>
+            <li><button class="gallery__step" type="button" data-step="5">Logistics<span class="visually-hidden">: show Logistics and Network Design</span></button></li>
           </ol>
         </div>
         </div>
@@ -784,9 +822,15 @@
     <!-- ============ INDUSTRIES ============ -->
     <section class="section" id="industries" aria-labelledby="industries-title">
       <div class="container">
-        <div class="section-head section-head--split reveal-group">
-          <h2 class="section-title reveal" id="industries-title">Industries</h2>
-          <p class="section-intro reveal">Sixteen sectors in four groups, each with the role, project or certificate behind it.</p>
+        <div class="section-head industries-head reveal-group">
+          <div class="industries-head__copy">
+            <h2 class="section-title reveal" id="industries-title">Industries</h2>
+            <p class="section-intro reveal">Sixteen sectors in four groups, each with the role, project or certificate behind it.</p>
+          </div>
+          <figure class="industries-model" aria-labelledby="sectors-caption">
+            <div class="industries-model__stage" data-sectors aria-hidden="true"></div>
+            <figcaption id="sectors-caption" class="industries-model__caption">Sixteen sectors in four interconnected 3D clusters across consumer, industrial, trade and services.</figcaption>
+          </figure>
         </div>
         <div class="sector-groups">
           <div class="sector-group sector-group--blue">
@@ -855,7 +899,7 @@
           </li>
         </ul>
 
-        <ul class="cards cards--2 reveal stagger">
+        <ul class="cards cards--solo reveal stagger">
           <li class="card card--row" data-lean>
             <svg class="icon card__icon" aria-hidden="true"><use href="#i-users"/></svg>
             <div>
@@ -864,13 +908,33 @@
               <p class="card__detail">Universal AI University, Mumbai</p>
             </div>
           </li>
-          <li class="card card--row" data-lean>
-            <svg class="icon card__icon" aria-hidden="true"><use href="#i-doc"/></svg>
-            <div>
-              <p class="card__when">Publication, 2022</p>
-              <h3 class="card__title">Pace Gen: Connecting Sports &amp; Technology</h3>
-              <p class="card__detail">Research paper, Paper ID: CEFT20164</p>
-            </div>
+        </ul>
+
+        <h3 class="label label--spaced reveal">Publications</h3>
+        <ul class="cards cards--2 reveal stagger">
+          <li>
+            <a class="card card--pub" data-lean href="https://www.irejournals.com/paper-details/1725854" target="_blank" rel="noopener noreferrer">
+              <div class="card__top">
+                <svg class="icon card__icon" aria-hidden="true"><use href="#i-doc"/></svg>
+                <svg class="icon card__go" aria-hidden="true"><use href="#i-arrow"/></svg>
+              </div>
+              <p class="card__when">Research paper · IRE Journals</p>
+              <h4 class="card__title">When the Defenders Are Locked Out: Guardrail Asymmetry and Organizational Readiness for Autonomous AI Incidents</h4>
+              <p class="card__detail">Paper ID: 1725854 <span class="card__cta">· Read paper</span></p>
+              <span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          </li>
+          <li>
+            <a class="card card--pub" data-lean href="https://www.irejournals.com/paper-details/1725851" target="_blank" rel="noopener noreferrer">
+              <div class="card__top">
+                <svg class="icon card__icon" aria-hidden="true"><use href="#i-doc"/></svg>
+                <svg class="icon card__go" aria-hidden="true"><use href="#i-arrow"/></svg>
+              </div>
+              <p class="card__when">Research paper · IRE Journals</p>
+              <h4 class="card__title">Assessing Organizational Readiness: Post-Quantum Cryptography Migration in India's IT Sector</h4>
+              <p class="card__detail">Paper ID: 1725851 <span class="card__cta">· Read paper</span></p>
+              <span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
           </li>
         </ul>
 
@@ -892,6 +956,7 @@
     <!-- ============ CONTACT ============ -->
     <section class="section contact" id="contact" aria-labelledby="contact-title">
       <div class="container contact__grid">
+        <div class="contact__signal" data-signal aria-hidden="true"></div>
         <div class="contact__lead reveal-group">
           <h2 class="section-title reveal" id="contact-title">Contact</h2>
           <p class="statement reveal">Working on planning, sourcing, inventory or trade operations? I would like to hear about it.</p>
@@ -1000,6 +1065,6 @@
     </div>
   </section>
 
-  <script src="script.js?v=20261201c" defer></script>
+  <script src="script.js?v=20261205b" defer></script>
 </body>
 </html>
