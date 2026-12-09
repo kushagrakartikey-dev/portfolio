@@ -848,9 +848,9 @@ html[data-motion="full"] .hero__beacon {
 .bar__fill { transform: scaleX(var(--to)); background: linear-gradient(90deg, #0071E3 0%, #3CA0FF 100%); }
 /* For a reduction, the before mark sits on top as an outline so the shrink stays legible */
 .bar--down .bar__before { z-index: 1; background: transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28); }
-/* Each reading as a fraction of its scale: margin 21.2 → 25.8 on 0–50%, DSO 70 → 30 on 0–80 days,
+/* Each reading as a fraction of its scale: diagnostic 5 of 7 stages on 0–7, DSO 70 → 30 on 0–80 days,
    stock 95% on 0–100%; a reduction of x% runs from the full bar to 1 − x */
-.bar--margin { --from: 0.424; --to: 0.516; }
+.bar--margin { --from: 0; --to: 0.714; }
 .bar--dso    { --from: 0.875; --to: 0.375; }
 .bar--stock  { --from: 0;     --to: 0.95; }
 .bar--r15    { --from: 1; --to: 0.85; }
@@ -1093,7 +1093,7 @@ html[data-motion="full"] .hero__beacon {
 .duo__bar--before { background: rgba(0, 0, 0, 0.14); transform: scaleX(var(--a)); }
 .duo__bar--after { background: linear-gradient(90deg, #0071E3 0%, #3CA0FF 100%); transform: scaleX(var(--b)); }
 .duo--projected .duo__bar--after { opacity: 0.65; }
-.duo--margin { --a: 0.424; --b: 0.516; }
+.duo--margin { --a: 1; --b: 0.714; }
 .duo--dso    { --a: 0.875; --b: 0.375; }
 
 /* Reductions shrink in accessible Apple green */

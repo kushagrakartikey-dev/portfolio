@@ -23,7 +23,7 @@
 ## Accuracy rules
 
 - Use only facts below, the resume, and the project repositories. Preserve every figure exactly.
-- Keep the source's attribution: say **"projected"** for the DSO change and the USD 35K, and **"modelled"** for the 3.78 → 4.04 sigma result. The 35K is a release of cash, not a recurring annual saving.
+- Keep the source's attribution: say **"projected"** for the DSO change and the USD 33K, and **"modelled"** for the 3.78 → 4.04 sigma result. The 33K is a release of cash, not a recurring annual saving.
 - Spell out **Days Sales Outstanding (DSO)** on first use; also EUDR (EU Deforestation Regulation) and HREDD (human rights and environmental due diligence).
 - Project cards must say the projects run on **synthetic data** (each repo's README says so).
 - No fake testimonials, ratings, endorsements or structured data, and no logos besides the three employer logos above. No placeholders in the published site.
@@ -42,12 +42,12 @@
 ## Experience (most recent first)
 
 **DHL** (the programme is the DHL GBSN Fellowship; the site shows the company as DHL) — SME Business Consultant (GBSN Fellow). Washington, DC, USA (Remote). Jan 2026 – Present. Ugandan coffee cooperative.
-- Gross margin **21.2% → 40.5%**: rebuilt the COGS model; recommended cost-allocation changes raised margin once implemented.
+- Value-chain diagnostic: **5 of 7** — value-chain stages missing or under capacity, mapped as a DHL consultant; ranked 8 export blockers.
 - DSO **70 → 30 days, projected**: order-to-cash modelling and buyer renegotiations.
-- **~USD 35K** liquidity released, projected; presented to cooperative leadership and DHL stakeholders.
-- Capacity: roadmap to **20 export containers (384 MT)** a year; washing stations **3 → 6**; **2,000** smallholder farms.
-- Compliance: **proposed** EUDR/HREDD traceability framework, farm-level geolocation SOPs across **1,500** supply nodes; advised on Incoterms and export documentation for direct EU market access.
-- Quality and capex: post-harvest QA SOPs (**12.5%** moisture threshold); volume-gated **~USD 85K** capex case for in-house processing to capture a **$0.30/lb** origin premium.
+- **~USD 33K** liquidity released, projected; presented to cooperative leadership and DHL stakeholders.
+- Capacity: A 4-phase, 24-month roadmap to the first direct-export container: **6–8** owned washing stations and **50%+** in-house hulling for **2,000** smallholder farms.
+- Compliance: **proposed** EUDR/HREDD traceability framework, farm-level geolocation across **all 2,000 member farms**; Incoterms, customs and export documentation for direct EU market access.
+- Quality and capex: hulling and a cupping lab brought in-house so cup quality can be verified; **~USD 82K** of hulling and cupping-lab equipment moved ahead of a **USD 92K** roastery, to capture a **$0.30/lb** certification premium.
 
 **Decathlon Sports India** — Department Manager. Lucknow, India. Dec 2023 – Oct 2025. Racquet and team sports. Exactly these seven results:
 - **95%+** stock availability (stock targets and replenishment orders in the in-house WMS; clearing discounted stock before new intake)
@@ -86,7 +86,7 @@ All URLs start with `https://`. External links use `target="_blank" rel="noopene
 Five stages, each with three capabilities and one result taken from Experience (keep its labels):
 - **Plan:** 95%+ stock availability (Decathlon).
 - **Source:** −15% vendor costs (BWF event).
-- **Make:** gross margin 21.2% → 40.5% (DHL).
+- **Make:** 5 of 7 — value-chain stages missing or under capacity (DHL).
 - **Deliver:** −30% inbound delays (Decathlon).
 - **Enable:** DSO 70 → 30 days, projected (DHL).
 
