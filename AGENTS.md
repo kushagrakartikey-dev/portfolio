@@ -72,7 +72,7 @@ An eighth round (October 2026), at the owner's request ("the 2:05 pm version was
 - the round 4–5 look is back: Sora and Inter, the blue → cyan → emerald gradient (last name, buttons, logo mark, spine, bars), stage and industry hues, the aurora and the brighter 3D scenes;
 - kept from rounds 6–7: no progress bars, figures in solid ink with tabular digits, liquid glass on the header, gallery strip and motion prompt, no hero dot grid, the value-chain footer, link previews and tidy line breaks.
 
-Five projects are live, including Inventory Optimization & Replenishment Engine, so `/add-project-card` is done. No task is open. The owner has said **do not** add the `nutricircle-sop-intelligence` project and **no headshot**.
+Six projects are live, including Inventory Optimization & Replenishment Engine, so `/add-project-card` is done. No task is open. The owner has said **do not** add the `nutricircle-sop-intelligence` project and **no headshot**.
 
 The approved pre-3D site remains unchanged in the sibling folder `kushagra-kartikey-portfolio/` for reference.
 
