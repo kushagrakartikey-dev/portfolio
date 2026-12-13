@@ -12,6 +12,11 @@
   'use strict';
 
   var root = document.documentElement;
+  // The folder this script was loaded from, so assets resolve from any page depth (work/dhl/ too)
+  var ASSET_BASE = (function () {
+    var s = document.currentScript || document.querySelector('script[src*="script.js"]');
+    return ((s && s.getAttribute('src')) || '').replace(/script\.js(\?.*)?$/, '');
+  })();
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var finePointerQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
 
@@ -564,12 +569,11 @@
     });
   }
 
-  /* ---------- Projects gallery: on wide screens the section pins under the header and the scroll
-     slides the projects sideways, one scrolled pixel to one pixel of travel. Each card turns in 3D by
-     its distance from the centre, like a coverflow, and the count and steps follow; each step
-     jumps to its project. Elsewhere, under reduced motion, or when the screen is too short to hold a
-     whole card, the projects stay a stacked list. Keyboard focus inside a card scrolls the page until
-     that card is centred, so a focused link is never off to the side. ---------- */
+  /* ---------- Projects gallery (desktop pinned view): page scroll drives the 3D coverflow. A drag or
+     flick on the cards moves it 1:1 with the pointer, projects the flick's momentum, and settles on the
+     nearest card with a critically damped spring that inherits the release velocity. Past the first
+     or last card it rubber-bands instead of stopping dead. A sideways trackpad swipe and the arrow
+     keys move it too. Reduced motion keeps the plain list (setOn stays false). ---------- */
   function initGallery() {
     var gallery = document.querySelector('[data-gallery]');
     if (!gallery || !('IntersectionObserver' in window)) return;
@@ -581,13 +585,28 @@
     var steps = Array.prototype.slice.call(gallery.querySelectorAll('.gallery__step'));
     var count = gallery.querySelector('.gallery__count b');
     var query = window.matchMedia('(min-width: 1024px) and (min-height: 620px)');
+    // Page scroll per pixel of sideways travel. Under 1, so the six cards pass in less page.
+    var PACE = 0.6;
     var on = false, top = 0, travel = 0, vw = 0, pinTop = 0, centres = [], current = -1;
+    var overshoot = 0;       // sideways rubber-band offset (px) past the first or last card
+    var drag = null, justDragged = false, snapTimer = 0;
+    var spring = { raf: 0, y: 0, v: 0, target: 0, ov: 0, ovV: 0, last: 0 };
+
+    function span() { return travel * PACE; }
+    function startY() { return top - pinTop; }
+    // While a gesture or spring drives the page, CSS smooth scrolling must not add its own easing
+    function hold(active) { root.style.scrollBehavior = active ? 'auto' : ''; }
+    function jump(y) { window.scrollTo(0, y); }
 
     function setOn(next) {
       if (next === on) return;
       on = next;
       gallery.classList.toggle('is-active', on);
       if (on) return;
+      stopSpring();
+      drag = null;
+      overshoot = 0;
+      gallery.classList.remove('is-dragging');
       gallery.style.height = '';
       track.style.transform = '';
       faces.forEach(function (f) { f.style.transform = ''; f.style.opacity = ''; });
@@ -604,7 +623,7 @@
       vw = pin.clientWidth;
       travel = Math.max(0, track.scrollWidth - vw);
       pinTop = parseFloat(window.getComputedStyle(pin).top) || 0;
-      gallery.style.height = (pin.offsetHeight + travel) + 'px';
+      gallery.style.height = (pin.offsetHeight + span()) + 'px';
       top = gallery.getBoundingClientRect().top + window.scrollY;
       centres = cards.map(function (c) { return c.offsetLeft + c.offsetWidth / 2; });
       requestScrollFrame();
@@ -612,13 +631,21 @@
 
     // The page position at which card i sits in the centre
     function scrollFor(i) {
-      return top - pinTop + clamp((centres[i] - vw / 2) / travel, 0, 1) * travel;
+      return startY() + clamp((centres[i] - vw / 2) / travel, 0, 1) * span();
+    }
+    function nearest(y) {
+      var best = 0, bestD = Infinity;
+      for (var i = 0; i < cards.length; i++) {
+        var d = Math.abs(scrollFor(i) - y);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
     }
 
     onScroll(function () {
       if (!on) return null;
-      var p = travel > 0 ? clamp((window.scrollY + pinTop - top) / travel, 0, 1) : 0;
-      var x = -p * travel;
+      var p = travel > 0 ? clamp((window.scrollY + pinTop - top) / span(), 0, 1) : 0;
+      var x = -p * travel + overshoot;
       var turns = centres.map(function (c) { return clamp((c + x - vw / 2) / (vw * 0.62), -1, 1); });
       var idx = Math.round(p * (cards.length - 1));
       return function () {
@@ -639,22 +666,174 @@
       };
     });
 
+    /* Apple's rubber band: the further past the end, the less the cards follow */
+    function rubberband(over, dim) {
+      var c = 0.55;
+      return (over * dim * c) / (dim + c * Math.abs(over)) || 0;
+    }
+    /* Where a flick would come to rest under scroll-like deceleration (Designing Fluid Interfaces) */
+    function project(velocity) {
+      var rate = 0.998;
+      return (velocity / 1000) * rate / (1 - rate);
+    }
+
+    function stopSpring() {
+      if (spring.raf) window.cancelAnimationFrame(spring.raf);
+      spring.raf = 0;
+      hold(false);
+    }
+    /* Critically damped spring (damping ratio 1, response 0.42 s): starts from the live scroll
+       position and the gesture's velocity, so the hand-off from finger to motion has no seam */
+    function springTo(target, velocity) {
+      stopSpring();
+      spring.y = window.scrollY;
+      spring.v = velocity || 0;
+      spring.target = target;
+      spring.ov = overshoot;
+      spring.ovV = 0;
+      spring.last = 0;
+      var omega = 2 * Math.PI / 0.42;
+      hold(true);
+      function step(time) {
+        var dt = spring.last ? Math.min(0.032, (time - spring.last) / 1000) : 1 / 60;
+        spring.last = time;
+        for (var k = 0, h = dt / 4; k < 4; k++) {
+          spring.v += (-omega * omega * (spring.y - spring.target) - 2 * omega * spring.v) * h;
+          spring.y += spring.v * h;
+          spring.ovV += (-omega * omega * spring.ov - 2 * omega * spring.ovV) * h;
+          spring.ov += spring.ovV * h;
+        }
+        overshoot = spring.ov;
+        jump(spring.y);
+        requestScrollFrame();
+        if (Math.abs(spring.y - spring.target) < 0.5 && Math.abs(spring.v) < 4 && Math.abs(spring.ov) < 0.5) {
+          overshoot = 0;
+          jump(spring.target);
+          requestScrollFrame();
+          spring.raf = 0;
+          hold(false);
+          return;
+        }
+        spring.raf = window.requestAnimationFrame(step);
+      }
+      spring.raf = window.requestAnimationFrame(step);
+    }
+
+    /* Drag: 10px of sideways movement commits to a drag (vertical movement stays a page scroll on
+       touch), then the card under the pointer tracks it 1:1 from where it was grabbed */
+    track.addEventListener('pointerdown', function (e) {
+      // The dashboard screenshot keeps its own drag-to-spin; the rest of the card slides the gallery
+      if (!on || e.button > 0 || (e.target.closest && e.target.closest('[data-spin]'))) return;
+      stopSpring();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, scroll0: window.scrollY, active: false, samples: [{ x: e.clientX, t: e.timeStamp }] };
+    });
+    track.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.active) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }
+        drag.active = true;
+        drag.x = e.clientX;
+        drag.scroll0 = window.scrollY;
+        dx = 0;
+        gallery.classList.add('is-dragging');
+        hold(true);
+        if (track.setPointerCapture) track.setPointerCapture(e.pointerId);
+      }
+      var want = drag.scroll0 - dx * PACE;
+      var y = clamp(want, startY(), startY() + span());
+      overshoot = -rubberband((want - y) / PACE, vw);
+      jump(y);
+      requestScrollFrame();
+      drag.samples.push({ x: e.clientX, t: e.timeStamp });
+      if (drag.samples.length > 8) drag.samples.shift();
+      e.preventDefault();
+    });
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag;
+      drag = null;
+      if (!d.active) return;
+      gallery.classList.remove('is-dragging');
+      justDragged = true;
+      window.setTimeout(function () { justDragged = false; }, 0);
+      // Release velocity from the last ~100 ms of movement (px/s sideways)
+      var s = d.samples, b = s[s.length - 1], i = s.length - 1;
+      while (i > 0 && b.t - s[i - 1].t <= 100) i--;
+      var a = s[i === s.length - 1 ? Math.max(0, i - 1) : i];
+      var vx = b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 : 0;
+      if (e.type === 'pointercancel') vx = 0;
+      var vScroll = -vx * PACE;
+      springTo(scrollFor(nearest(window.scrollY + project(vScroll))), vScroll);
+    }
+    track.addEventListener('pointerup', release);
+    track.addEventListener('pointercancel', release);
+    track.addEventListener('lostpointercapture', release);
+    track.addEventListener('dragstart', function (e) { if (on) e.preventDefault(); });
+    track.addEventListener('selectstart', function (e) { if (drag) e.preventDefault(); });
+    // The click that ends a drag must not open a card's links
+    track.addEventListener('click', function (e) {
+      if (justDragged) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+
+    /* Sideways trackpad swipe or shift-wheel: moves the cards, then settles on the nearest one */
+    pin.addEventListener('wheel', function (e) {
+      if (!on || e.ctrlKey) return;
+      var dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      var dy = e.shiftKey ? 0 : e.deltaY;
+      if (!dx || Math.abs(dx) <= Math.abs(dy)) { if (spring.raf) stopSpring(); return; }
+      e.preventDefault();
+      stopSpring();
+      var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vw : 1;
+      hold(true);
+      jump(clamp(window.scrollY + dx * unit * PACE, startY(), startY() + span()));
+      hold(false);
+      requestScrollFrame();
+      window.clearTimeout(snapTimer);
+      snapTimer = window.setTimeout(function () { springTo(scrollFor(nearest(window.scrollY)), 0); }, 160);
+    }, { passive: false });
+
+    /* Arrow keys while focus is in the gallery: previous or next card, with focus following the tab */
+    gallery.addEventListener('keydown', function (e) {
+      if (!on || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!dir || travel <= 0) return;
+      var next = clamp((current < 0 ? 0 : current) + dir, 0, cards.length - 1);
+      e.preventDefault();
+      var onStep = document.activeElement && document.activeElement.classList.contains('gallery__step');
+      springTo(scrollFor(next), 0);
+      if (onStep && steps[next]) steps[next].focus({ preventScroll: true });
+    });
+
     steps.forEach(function (step, i) {
       step.addEventListener('click', function () {
         if (!on || travel <= 0) return;
-        window.scrollTo({ top: scrollFor(i), behavior: 'smooth' });
+        springTo(scrollFor(i), 0);
       });
     });
 
+    // Any other scroll input takes over from a running spring at once
+    ['touchstart', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (spring.raf && !(type === 'keydown' && gallery.contains(e.target))) stopSpring();
+      }, { passive: true });
+    });
+    window.addEventListener('wheel', function (e) {
+      if (spring.raf && !pin.contains(e.target)) stopSpring();
+    }, { passive: true });
+
     track.addEventListener('focusin', function (e) {
-      if (!on) return;
+      if (!on || drag) return;
       var i = cards.indexOf(e.target.closest('.project'));
       if (i < 0 || travel <= 0) return;
       // The browser scrolls a newly focused element into view after this event, so wait a frame,
       // then undo any offset it gave the clipped box and scroll the page to centre the card
       window.requestAnimationFrame(function () {
         pin.scrollLeft = 0;
-        window.scrollTo({ top: scrollFor(i), behavior: 'auto' });
+        hold(true);
+        jump(scrollFor(i));
+        hold(false);
       });
     });
 
@@ -664,6 +843,137 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
     if (query.addEventListener) query.addEventListener('change', measure);
     window.addEventListener('motionchange', measure);
+  }
+
+  /* ---------- Service-level model (Strategy): safety stock = z × demand variability × √lead time.
+     Dragging on the chart moves the point 1:1 with the pointer; the slider and its arrow keys step it
+     directly; a preset glides there on a critically damped spring (instant in reduced motion).
+     The chart is drawn in the HTML, so without JavaScript it still shows the 95% reading.
+     Geometry here must match the SVG in index.html. ---------- */
+  function initTradeoff() {
+    var box = document.querySelector('[data-tradeoff]');
+    if (!box) return;
+    var input = box.querySelector('[data-tradeoff-input]');
+    var svg = box.querySelector('.tradeoff__svg');
+    if (!input || !svg) return;
+    function q(sel) { return box.querySelector(sel); }
+    var out = { level: q('[data-tradeoff-level]'), index: q('[data-tradeoff-index]'), risk: q('[data-tradeoff-risk]') };
+    var dot = q('[data-tradeoff-dot]'), halo = q('[data-tradeoff-halo]'), gx = q('[data-tradeoff-gx]'), gy = q('[data-tradeoff-gy]');
+    var clipRect = q('[data-tradeoff-clip]'), tag = q('[data-tradeoff-tag]'), tagText = q('[data-tradeoff-tag-text]');
+    var presets = Array.prototype.slice.call(box.querySelectorAll('[data-tradeoff-preset]'));
+    var MIN = 80, MAX = 99.9, X0 = 64, X1 = 612, Y0 = 28, Y1 = 318, IMIN = 60, IMAX = 250;
+
+    /* Inverse of the standard normal distribution (Acklam's rational approximation, |error| < 1.2e-9) */
+    function probit(p) {
+      var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239];
+      var b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+      var c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+      var d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+      var lo = 0.02425, r, t;
+      if (p < lo) {
+        t = Math.sqrt(-2 * Math.log(p));
+        return (((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1);
+      }
+      if (p > 1 - lo) {
+        t = Math.sqrt(-2 * Math.log(1 - p));
+        return -(((((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4]) * t + c[5]) / ((((d[0] * t + d[1]) * t + d[2]) * t + d[3]) * t + 1);
+      }
+      t = p - 0.5; r = t * t;
+      return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * t / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+    }
+    var Z90 = probit(0.9);
+    function indexOf(level) { return probit(level / 100) / Z90 * 100; }
+    function xOf(level) { return X0 + (level - MIN) / (MAX - MIN) * (X1 - X0); }
+    function yOf(index) { return Y1 - (index - IMIN) / (IMAX - IMIN) * (Y1 - Y0); }
+    function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+    var value = parseFloat(input.value) || 95;
+    function render(level) {
+      level = clamp(Math.round(level * 10) / 10, MIN, MAX);
+      value = level;
+      var idx = indexOf(level), x = xOf(level), y = yOf(idx);
+      var delta = Math.round(idx - 100);
+      var odds = Math.round(1 / (1 - level / 100));
+      if (out.level) out.level.textContent = level.toFixed(1) + '%';
+      if (out.index) out.index.textContent = String(Math.round(idx));
+      if (out.risk) out.risk.textContent = '1 in ' + group(odds);
+      dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1));
+      halo.setAttribute('cx', x.toFixed(1)); halo.setAttribute('cy', y.toFixed(1));
+      gx.setAttribute('x1', x.toFixed(1)); gx.setAttribute('x2', x.toFixed(1)); gx.setAttribute('y1', y.toFixed(1));
+      gy.setAttribute('y1', y.toFixed(1)); gy.setAttribute('y2', y.toFixed(1)); gy.setAttribute('x2', x.toFixed(1));
+      clipRect.setAttribute('width', Math.max(0, x - X0).toFixed(1));
+      tagText.textContent = (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta) + '% stock';
+      var tx = clamp(x, X0 + 44, X1 - 44), ty = Math.max(Y0 + 4, y - 40);
+      tag.setAttribute('transform', 'translate(' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')');
+      if (String(input.value) !== String(level)) input.value = level;
+      input.style.setProperty('--fill', ((level - MIN) / (MAX - MIN) * 100).toFixed(2) + '%');
+      input.setAttribute('aria-valuetext', level.toFixed(1) + ' percent service level; safety stock ' + Math.round(idx) + ', where 90 percent is 100; one stockout in ' + group(odds) + ' cycles');
+      presets.forEach(function (b) { b.setAttribute('aria-pressed', String(parseFloat(b.getAttribute('data-tradeoff-preset')) === level)); });
+    }
+
+    // A preset glides on a critically damped spring (response 0.38 s) from wherever the point is now
+    var anim = 0;
+    function stopAnim() { if (anim) window.cancelAnimationFrame(anim); anim = 0; }
+    function glideTo(target) {
+      stopAnim();
+      if (reducedMotion()) { render(target); return; }
+      var y = value, v = 0, last = 0, omega = 2 * Math.PI / 0.38;
+      function step(time) {
+        var dt = last ? Math.min(0.032, (time - last) / 1000) : 1 / 60;
+        last = time;
+        for (var k = 0, h = dt / 4; k < 4; k++) { v += (-omega * omega * (y - target) - 2 * omega * v) * h; y += v * h; }
+        if (Math.abs(y - target) < 0.02 && Math.abs(v) < 0.05) { anim = 0; render(target); return; }
+        render(y);
+        anim = window.requestAnimationFrame(step);
+      }
+      anim = window.requestAnimationFrame(step);
+    }
+
+    input.addEventListener('input', function () { stopAnim(); render(parseFloat(input.value)); });
+    presets.forEach(function (b) {
+      b.addEventListener('click', function () { glideTo(parseFloat(b.getAttribute('data-tradeoff-preset'))); });
+    });
+
+    // Direct manipulation on the chart: the point follows the pointer's x, with no easing
+    var dragging = null;
+    function levelAt(clientX) {
+      var r = svg.getBoundingClientRect();
+      var vx = (clientX - r.left) / r.width * 640;
+      return MIN + clamp((vx - X0) / (X1 - X0), 0, 1) * (MAX - MIN);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      stopAnim();
+      dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, active: e.pointerType === 'mouse' };
+      if (dragging.active) {
+        if (svg.setPointerCapture) svg.setPointerCapture(e.pointerId);
+        render(levelAt(e.clientX));
+        e.preventDefault();
+      }
+    });
+    svg.addEventListener('pointermove', function (e) {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      if (!dragging.active) {
+        // Touch: commit after 8px sideways; a vertical swipe stays a page scroll
+        var dx = Math.abs(e.clientX - dragging.x), dy = Math.abs(e.clientY - dragging.y);
+        if (dx < 8 && dy < 8) return;
+        if (dy >= dx) { dragging = null; return; }
+        dragging.active = true;
+        if (svg.setPointerCapture) svg.setPointerCapture(e.pointerId);
+      }
+      render(levelAt(e.clientX));
+      e.preventDefault();
+    });
+    function end(e) {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      // A plain tap on touch places the point too
+      if (!dragging.active && e.type === 'pointerup') render(levelAt(e.clientX));
+      dragging = null;
+    }
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+
+    render(value);
   }
 
   /* ---------- Tiles lean toward a mouse pointer in 3D and settle back when it leaves. One listener
@@ -853,7 +1163,7 @@
       threeReady = new Promise(function (resolve, reject) {
         function start() {
           if (window.THREE) { resolve(window.THREE); return; }
-          loadScript('assets/vendor/three.min.js').then(function () {
+          loadScript(ASSET_BASE + 'assets/vendor/three.min.js').then(function () {
             if (window.THREE) resolve(window.THREE);
             else reject(new Error('three.js unavailable'));
           }, reject);
@@ -901,11 +1211,31 @@
       onResize: null,     // (width, height)
       animating: function () { return true; }
     };
-    var rafId = 0, last = 0, lost = false;
+    var rafId = 0, last = 0, lost = false, frames = 0, slow = 0;
+
+    /* Frame budget: if this scene keeps missing frames on a slower device, step its resolution
+       down (2 → 1.5 → 1.25 → 1) so the motion stays smooth. It never steps back up, so it cannot
+       oscillate. The scene's own resize hook re-derives anything sized in device pixels. */
+    function lowerResolution() {
+      var next = stage.pixelRatio > 1.5 ? 1.5 : stage.pixelRatio > 1.25 ? 1.25 : 1;
+      stage.pixelRatio = next;
+      renderer.setPixelRatio(next);
+      stage.width = 0;
+      stage.resize();
+    }
 
     function frame(time) {
       rafId = 0;
       if (lost) return;
+      var raw = last ? time - last : 0;
+      if (raw > 0 && raw < 250) {
+        frames++;
+        if (raw > 22) slow++;
+        if (frames >= 90) {
+          if (slow > 60 && stage.pixelRatio > 1) lowerResolution();
+          frames = slow = 0;
+        }
+      }
       var dt = last ? Math.min(0.05, (time - last) / 1000) : 1 / 60;
       last = time;
       if (stage.update) stage.update(dt);
@@ -2282,7 +2612,7 @@
       started = true;
       // The labels are painted in the page's typeface, so give it a moment to arrive first
       var font = document.fonts && document.fonts.load
-        ? Promise.race([document.fonts.load('700 160px "Sora"'), new Promise(function (r) { window.setTimeout(r, 1500); })])
+        ? Promise.race([document.fonts.load('700 160px "Inter"'), new Promise(function (r) { window.setTimeout(r, 1500); })])
         : Promise.resolve();
       Promise.all([loadThree(), font]).then(function () { buildYard(host); }).catch(function (err) {
         host.classList.add('is-unavailable');
@@ -2431,7 +2761,7 @@
       c.width = 1024;
       c.height = Math.round(1024 * labelH / labelW);
       var ctx = c.getContext('2d');
-      var family = '"Sora", "Segoe UI", system-ui, -apple-system, Arial, sans-serif';
+      var family = window.getComputedStyle(root).getPropertyValue('--font-display').trim() || 'Arial, sans-serif';
       var size = Math.round(c.height * 0.62);
       ctx.font = '700 ' + size + 'px ' + family;
       while (ctx.measureText(text).width > c.width * 0.9 && size > 40) {
@@ -2998,6 +3328,7 @@
   safely('float windows', initFloatWindows);
   safely('showcase', initShowcase);
   safely('gallery', initGallery);
+  safely('service-level model', initTradeoff);
   safely('lean', initLean);
   safely('magnetic', initMagnetic);
   safely('motion toggle', initMotionToggle);

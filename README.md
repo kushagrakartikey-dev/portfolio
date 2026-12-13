@@ -14,8 +14,10 @@ There is no build step, no framework, no package install and no external service
 ```
 kushagra-kartikey-portfolio-3d/
 ├── index.html                 Page content and structure
+├── work/dhl/index.html        DHL case study (shares styles.css and script.js)
+├── 404.html                   Branded "page not found" page (self-contained, served by GitHub Pages)
 ├── styles.css                 Design tokens, layout, components, motion
-├── script.js                  Menu, scroll effects, counters, projects gallery, Animations switch, the three 3D scenes
+├── script.js                  Menu, scroll effects, counters, projects gallery, service-level model, Animations switch, the six 3D scenes
 ├── README.md                  This file
 └── assets/
     ├── documents/
@@ -25,10 +27,8 @@ kushagra-kartikey-portfolio-3d/
     ├── icons/
     │   └── favicon.svg        Browser tab icon
     ├── fonts/
-    │   ├── sora.woff2            Sora (headings and figures), hosted locally
-    │   ├── inter.woff2           Inter (text, plus ₹ and arrows), hosted locally
-    │   ├── OFL-Sora.txt          Sora licence (SIL Open Font License)
-    │   └── OFL-Inter.txt         Inter licence (SIL Open Font License)
+    │   ├── inter-var.woff2    Inter 4.1 variable (weight + optical size), hosted locally
+    │   └── OFL-Inter.txt      Inter licence (SIL Open Font License)
     └── vendor/
         ├── three.min.js       three.js r160, hosted locally (powers the 3D scenes)
         └── three.LICENSE.txt  three.js licence (MIT)
@@ -184,7 +184,7 @@ Around the scenes, the page itself moves in depth:
 
 ## Credits
 
-- Typefaces: Sora and Inter, SIL Open Font License (`assets/fonts/OFL-Sora.txt`, `assets/fonts/OFL-Inter.txt`), subset from the Google Fonts releases.
+- Typeface: Inter 4.1 (variable weight and optical size), SIL Open Font License (`assets/fonts/OFL-Inter.txt`), subset to the characters the site uses. Apple devices show the system font, SF Pro.
 - 3D library: three.js, MIT License (`assets/vendor/three.LICENSE.txt`).
 - Land outline data: NOAA GLOBE dataset.
 - Company logos: DHL (Deutsche Post AG), Decathlon (Decathlon SE) and BWF (Badminton World Federation) are trademarks of their owners. Each file is the official logo as served on that organisation's own website, used unaltered to identify a past role.

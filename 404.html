@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Page not found | Kushagra Kartikey</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <!-- GitHub Pages serves this page for any missing address, at any depth, so it carries its own
+       styles and links home by full address instead of relying on relative paths. -->
+  <style>
+    :root { color-scheme: dark; --blue: #2997FF; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      padding: 2rem 1.25rem;
+      background: radial-gradient(46% 52% at 70% 30%, rgba(0, 113, 227, 0.22), rgba(41, 151, 255, 0.04) 55%, transparent 76%), #000000;
+      color: #F5F5F7;
+      font: 400 1.0625rem/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      letter-spacing: -0.011em;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    main { width: min(36rem, 100%); }
+    .mark {
+      display: inline-grid;
+      place-items: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 10px;
+      background: #F5F5F7;
+      color: #000000;
+      font-weight: 700;
+      font-size: 0.8125rem;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+    }
+    .route { margin: 2.25rem 0 1.5rem; display: flex; align-items: center; gap: 0.6rem; color: #8E8E93; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+    .route__dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 5px rgba(41, 151, 255, 0.18); flex: none; }
+    .route__line { flex: 1; height: 0; border-top: 1.5px dashed rgba(255, 255, 255, 0.28); }
+    .route__end { width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1.5px dashed #FF9F0A; flex: none; }
+    h1 {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: clamp(2.5rem, 1.6rem + 4vw, 4rem);
+      font-weight: 600;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    h1 span { color: var(--blue); }
+    p { margin: 1rem 0 0; color: #A1A1A6; max-width: 30em; text-wrap: pretty; }
+    .actions { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 0.72rem 1.45rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-weight: 500;
+      font-size: 0.96875rem;
+      text-decoration: none;
+      transition: background-color 160ms ease, border-color 160ms ease, scale 160ms var(--ease-out);
+    }
+    .btn:active { scale: 0.97; }
+    .btn--accent { background: #0071E3; color: #FFFFFF; }
+    .btn--ghost { color: #F5F5F7; border-color: rgba(255, 255, 255, 0.24); }
+    .btn:focus-visible, .mark:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) {
+      .btn--accent:hover { background: #0077ED; }
+      .btn--ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.36); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .route__line { background: linear-gradient(90deg, transparent, rgba(41, 151, 255, 0.9), transparent) no-repeat; background-size: 30% 1.5px; background-position: -40% -1.5px; animation: travel 2.4s var(--ease-out) infinite; }
+      @keyframes travel { to { background-position: 140% -1.5px; } }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="mark" href="https://kushagrakartikey-dev.github.io/portfolio/" aria-label="Kushagra Kartikey, home">KK</a>
+    <div class="route" aria-hidden="true"><span class="route__dot"></span><span class="route__line"></span><span class="route__end"></span><span>404</span></div>
+    <h1>This shipment <span>never arrived.</span></h1>
+    <p>The page you asked for is not here. It may have moved, or the address may have a typo.</p>
+    <div class="actions">
+      <a class="btn btn--accent" href="https://kushagrakartikey-dev.github.io/portfolio/">Back to the portfolio</a>
+      <a class="btn btn--ghost" href="https://kushagrakartikey-dev.github.io/portfolio/#contact">Contact</a>
+    </div>
+  </main>
+</body>
+</html>
