@@ -976,6 +976,108 @@
     render(value);
   }
 
+  /* ---------- Theme: light or dark. The page starts on the visitor's saved choice, else the system's
+     setting (set before first paint in the page head). The switch flips it, remembers it, and follows
+     the system again only while the visitor has not chosen. Where the browser supports it, the switch
+     cross-fades the whole page in full motion. ---------- */
+  function initThemeToggle() {
+    var btn = document.querySelector('[data-theme-toggle]');
+    var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    function current() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+    function saved() {
+      try { var t = window.localStorage.getItem('theme'); return t === 'light' || t === 'dark' ? t : null; }
+      catch (e) { return null; }
+    }
+    function paintMeta(theme) {
+      Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (m) {
+        m.setAttribute('content', theme === 'dark' ? '#07080A' : '#F2F3F5');
+      });
+    }
+    function sync() {
+      if (!btn) return;
+      var dark = current() === 'dark';
+      btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+      btn.setAttribute('aria-pressed', String(dark));
+    }
+    function apply(theme, remember) {
+      if (theme === current()) return;
+      function swap() {
+        root.setAttribute('data-theme', theme);
+        paintMeta(theme);
+        sync();
+        window.dispatchEvent(new Event('themechange'));
+      }
+      if (remember) { try { window.localStorage.setItem('theme', theme); } catch (e) { /* private mode */ } }
+      if (document.startViewTransition && !reducedMotion() && !document.hidden) document.startViewTransition(swap);
+      else swap();
+    }
+    if (saved()) paintMeta(current());
+    if (darkQuery && darkQuery.addEventListener) {
+      darkQuery.addEventListener('change', function (e) { if (!saved()) apply(e.matches ? 'dark' : 'light', false); });
+    }
+    if (!btn) return;
+    btn.hidden = false;
+    sync();
+    btn.addEventListener('click', function () { apply(current() === 'dark' ? 'light' : 'dark', true); });
+  }
+
+  /* ---------- Smooth wheel scrolling (mouse and trackpad, full motion only). The page keeps its native
+     scroll, so sticky sections, anchors, keyboard, touch and the scroll-driven effects all behave as
+     before; a wheel step just eases to its target instead of jumping. Anything else that scrolls the
+     page (a key, an anchor, the projects gallery's spring) takes over at once. Scroll areas inside the
+     page, sideways swipes and pinch-zoom are left alone. ---------- */
+  function initSmoothScroll() {
+    if (!finePointerQuery) return;
+    var target = 0, current = 0, written = -1, raf = 0, last = 0;
+    function maxY() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
+    function stop() {
+      if (raf) window.cancelAnimationFrame(raf);
+      raf = 0; last = 0; written = -1;
+    }
+    function to(y) {
+      written = Math.round(y);
+      try { window.scrollTo({ top: written, left: 0, behavior: 'instant' }); }
+      catch (e) { window.scrollTo(0, written); }
+    }
+    function frame(time) {
+      raf = 0;
+      // Someone else moved the page since our last step: let them have it
+      if (written >= 0 && Math.abs(window.scrollY - written) > 2) { stop(); return; }
+      // A slow frame still covers its share of the distance, so a busy page never scrolls in slow motion
+      var dt = last ? Math.min(0.1, (time - last) / 1000) : 1 / 60;
+      last = time;
+      current += (target - current) * (1 - Math.exp(-dt * 9));
+      if (Math.abs(target - current) < 0.5) { current = target; to(current); stop(); return; }
+      to(current);
+      raf = window.requestAnimationFrame(frame);
+    }
+    function scrollsItself(el, dy) {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        var style = window.getComputedStyle(el);
+        if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          if ((dy > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) || (dy < 0 && el.scrollTop > 0)) return true;
+        }
+      }
+      return false;
+    }
+    window.addEventListener('wheel', function (e) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || reducedMotion() || !finePointer()) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+      if (scrollsItself(e.target, e.deltaY)) return;
+      e.preventDefault();
+      if (!raf) { current = target = window.scrollY; }
+      var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight * 0.9 : 1;
+      target = clamp(target + e.deltaY * unit, 0, maxY());
+      if (!raf) raf = window.requestAnimationFrame(frame);
+    }, { passive: false });
+    window.addEventListener('motionchange', function () { if (reducedMotion()) stop(); });
+    window.addEventListener('resize', function () { target = clamp(target, 0, maxY()); });
+    // Keys, the scrollbar, a touch or a click on a link take over at once: the ease never fights them
+    ['keydown', 'mousedown', 'touchstart'].forEach(function (type) {
+      window.addEventListener(type, function () { if (raf) stop(); }, { passive: true, capture: true });
+    });
+  }
+
   /* ---------- Tiles lean toward a mouse pointer in 3D and settle back when it leaves. One listener
      serves every [data-lean] element; bigger tiles lean less, so their far edge stays close to the page.
      The tile's box is measured when the pointer arrives, so its own lean never feeds back. ---------- */
@@ -2612,7 +2714,7 @@
       started = true;
       // The labels are painted in the page's typeface, so give it a moment to arrive first
       var font = document.fonts && document.fonts.load
-        ? Promise.race([document.fonts.load('700 160px "Inter"'), new Promise(function (r) { window.setTimeout(r, 1500); })])
+        ? Promise.race([document.fonts.load('700 160px "Geist"'), new Promise(function (r) { window.setTimeout(r, 1500); })])
         : Promise.resolve();
       Promise.all([loadThree(), font]).then(function () { buildYard(host); }).catch(function (err) {
         host.classList.add('is-unavailable');
@@ -3317,6 +3419,8 @@
   }
 
   /* ---------- Boot ---------- */
+  safely('theme', initThemeToggle);
+  safely('smooth scroll', initSmoothScroll);
   safely('header', initHeader);
   safely('menu', initMenu);
   safely('scroll spy', initScrollSpy);

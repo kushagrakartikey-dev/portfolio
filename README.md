@@ -2,7 +2,7 @@
 
 A single-page portfolio for Kushagra Kartikey, Supply Chain & Operations Professional (Delhi, India, open to relocation).
 
-It is plain HTML, CSS and JavaScript, in a dark theme with a bright blue → cyan → emerald palette, Sora and Inter type, figures set in solid white with even-width digits, results shown as graphics (gauges, before→after bars, unit dots) rather than paragraphs, and three interactive 3D scenes built in three.js:
+It is plain HTML, CSS and JavaScript in a frosted "liquid glass" style with light and dark themes (following the visitor's system setting, with a switch in the nav), a neutral palette with one blue accent, Geist Sans and Geist Mono type, figures with even-width digits, results shown as graphics (gauges, before→after bars, unit dots) rather than paragraphs, smooth wheel scrolling, and six interactive 3D scenes built in three.js:
 - a globe of where the work has run;
 - a model of the coffee cooperative's capacity roadmap;
 - a container yard where a gantry crane stacks one container for each tool in the Skills list.
@@ -27,8 +27,9 @@ kushagra-kartikey-portfolio-3d/
     ├── icons/
     │   └── favicon.svg        Browser tab icon
     ├── fonts/
-    │   ├── inter-var.woff2    Inter 4.1 variable (weight + optical size), hosted locally
-    │   └── OFL-Inter.txt      Inter licence (SIL Open Font License)
+    │   ├── geist.woff2        Geist Sans variable, hosted locally
+    │   ├── geist-mono.woff2   Geist Mono variable, hosted locally
+    │   └── OFL-Geist.txt      Geist licence (SIL Open Font License)
     └── vendor/
         ├── three.min.js       three.js r160, hosted locally (powers the 3D scenes)
         └── three.LICENSE.txt  three.js licence (MIT)
@@ -184,7 +185,7 @@ Around the scenes, the page itself moves in depth:
 
 ## Credits
 
-- Typeface: Inter 4.1 (variable weight and optical size), SIL Open Font License (`assets/fonts/OFL-Inter.txt`), subset to the characters the site uses. Apple devices show the system font, SF Pro.
+- Typefaces: Geist Sans and Geist Mono (Vercel), SIL Open Font License (`assets/fonts/OFL-Geist.txt`), subset to the characters the site uses.
 - 3D library: three.js, MIT License (`assets/vendor/three.LICENSE.txt`).
 - Land outline data: NOAA GLOBE dataset.
 - Company logos: DHL (Deutsche Post AG), Decathlon (Decathlon SE) and BWF (Badminton World Federation) are trademarks of their owners. Each file is the official logo as served on that organisation's own website, used unaltered to identify a past role.
