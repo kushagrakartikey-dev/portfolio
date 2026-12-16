@@ -3077,6 +3077,7 @@ html[data-theme="light"] {
   --t-sheen: rgba(255, 255, 255, 0.55);
   --t-inner-glow: rgba(255, 255, 255, 0.30);
   --t-blur: blur(24px) saturate(185%);
+  --t-menu: rgba(248, 249, 251, 0.985);
   --t-edge: rgba(11, 12, 14, 0.08);
   --t-edge-strong: rgba(11, 12, 14, 0.16);
   --t-shadow: 0 1px 2px rgba(11, 12, 14, 0.04), 0 14px 34px -16px rgba(11, 12, 14, 0.16);
@@ -3110,6 +3111,7 @@ html[data-theme="dark"] {
   --t-sheen: rgba(255, 255, 255, 0.06);
   --t-inner-glow: rgba(255, 255, 255, 0.035);
   --t-blur: blur(26px) saturate(170%);
+  --t-menu: rgba(17, 18, 21, 0.985);
   --t-edge: rgba(255, 255, 255, 0.09);
   --t-edge-strong: rgba(255, 255, 255, 0.18);
   --t-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 46px -24px rgba(0, 0, 0, 0.85);
@@ -3295,7 +3297,8 @@ html[data-theme="light"] .theme-toggle__sun, html[data-theme="dark"] .theme-togg
     right: var(--gutter);
     top: calc(100% + 0.5rem);
     border-radius: 24px;
-    background: var(--t-glass-strong);
+    /* Nested inside the frosted nav, the menu cannot blur the page itself, so it is near-opaque glass */
+    background: linear-gradient(180deg, var(--t-sheen), transparent 30%), var(--t-menu);
     border: 1px solid var(--t-edge);
     box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg);
     pointer-events: auto;
@@ -3566,6 +3569,134 @@ html[data-theme] .hero::before { -webkit-mask-image: linear-gradient(180deg, tra
 
 /* Firefox gets the same focus ring on the slider thumb */
 html[data-theme] .tradeoff__range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--t-bg), 0 0 0 6px var(--t-accent); }
+
+/* ---------- Section icons in the phone and tablet menu ---------- */
+.nav-links__icon { display: none; }
+@media (max-width: 1199.98px) {
+  .nav-links a { gap: 0.85rem; }
+  .nav-links__icon { display: block; width: 1.2rem; height: 1.2rem; stroke: currentColor; opacity: 0.72; }
+  .nav-links a[aria-current="true"] .nav-links__icon { opacity: 1; color: var(--t-accent, var(--blue)); }
+}
+
+/* ---------- Section rail (wide screens) ----------
+   A glass column on the left edge: one icon per section, joined by a dashed route. The glass marker
+   glides along the route as the page scrolls (it sits on a stop when that section reaches the top) and
+   can be dragged to scrub. The labels slide out while the pointer or focus is on the rail. */
+.rail { display: none; }
+@media (min-width: 1200px) {
+  .site-header--rail .nav-links { display: none; }
+  .rail {
+    --rail-pad: 6px;
+    --rail-row: 44px;
+    display: block;
+    position: fixed;
+    left: clamp(12px, 1.1vw, 22px);
+    top: 50%;
+    z-index: 45;
+    transform: translateY(-50%);
+  }
+  .rail__inner {
+    position: relative;
+    width: calc(var(--rail-row) + var(--rail-pad) * 2);
+    padding: var(--rail-pad);
+    border-radius: 24px;
+    overflow: hidden;
+    transition: width 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+  }
+  html[data-theme] .rail__inner {
+    background:
+      linear-gradient(180deg, var(--t-sheen) 0%, transparent 40%) padding-box,
+      linear-gradient(var(--t-glass-strong), var(--t-glass-strong)) padding-box,
+      linear-gradient(160deg, var(--t-rim) 0%, var(--t-rim-soft) 26%, var(--t-edge) 58%, var(--t-edge-strong) 100%) border-box;
+    border: 1px solid transparent;
+    box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 0 22px var(--t-inner-glow), var(--t-shadow);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+  }
+  .rail:hover .rail__inner, .rail:focus-within .rail__inner, .rail.is-dragging .rail__inner { width: 184px; }
+  html[data-theme] .rail:hover .rail__inner, html[data-theme] .rail:focus-within .rail__inner, html[data-theme] .rail.is-dragging .rail__inner {
+    box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 0 22px var(--t-inner-glow), var(--t-shadow-lg);
+  }
+  .rail__list { position: relative; z-index: 1; display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  /* The route: a dashed segment between neighbouring stops, then the travelled part in the accent */
+  .rail__list li { position: relative; }
+  .rail__list li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--rail-row) / 2 - 1px);
+    top: calc(var(--rail-row) / 2 + 13px);
+    height: calc(var(--rail-row) - 24px);
+    width: 2px;
+    background: repeating-linear-gradient(180deg, var(--t-edge-strong) 0 3px, transparent 3px 6px);
+    pointer-events: none;
+  }
+  .rail__list li.is-passed:not(:last-child)::after { background: repeating-linear-gradient(180deg, var(--t-accent) 0 3px, transparent 3px 6px); }
+  .rail__link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: var(--rail-row);
+    padding-inline: calc((var(--rail-row) - 20px) / 2);
+    border-radius: 16px;
+    color: var(--t-text-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  }
+  .rail__icon { width: 20px; height: 20px; stroke: currentColor; transition: transform 220ms var(--ease-out); }
+  .rail__label { opacity: 0; transform: translateX(-6px); transition: opacity 160ms ease, transform 240ms var(--ease-out); }
+  .rail:hover .rail__label, .rail:focus-within .rail__label, .rail.is-dragging .rail__label { opacity: 1; transform: none; }
+  .rail__link[aria-current="true"], .rail__link.is-under { color: var(--t-text); }
+  .rail__link.is-under .rail__icon { color: var(--t-accent); transform: scale(1.06); }
+  .rail__link:focus-visible { outline: 2px solid var(--t-accent); outline-offset: -2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .rail__link:hover { color: var(--t-text); background: var(--t-glass-hi); }
+  }
+  /* The marker: a small piece of tinted glass that rides the route */
+  .rail__thumb {
+    position: absolute;
+    z-index: 2;
+    left: var(--rail-pad);
+    top: var(--rail-pad);
+    width: var(--rail-row);
+    height: var(--rail-row);
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--t-sheen), transparent 70%), var(--t-accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t-accent) 38%, transparent), inset 0 1px 0 var(--t-rim-soft), 0 6px 16px -8px color-mix(in oklab, var(--t-accent) 60%, transparent);
+    transform: translate3d(0, var(--thumb-y, 0px), 0);
+    opacity: 0;
+    cursor: grab;
+    touch-action: none;
+    transition: opacity 240ms ease, width 280ms var(--ease-out);
+    display: none;
+  }
+  .js .rail__thumb { display: block; }
+  .rail.has-marker .rail__thumb { opacity: var(--thumb-o, 1); }
+  .rail:hover .rail__thumb, .rail:focus-within .rail__thumb, .rail.is-dragging .rail__thumb { width: calc(184px - var(--rail-pad) * 2 - 2px); }
+  .rail.is-dragging .rail__thumb { cursor: grabbing; }
+  [data-motion="reduced"] .rail__inner, [data-motion="reduced"] .rail__label, [data-motion="reduced"] .rail__thumb { transition: none; }
+}
+/* Between 1200px and the width where the page's side margin fits the rail, the page steps right */
+@media (min-width: 1200px) and (max-width: 1479.98px) {
+  body.has-rail { padding-left: 76px; }
+  body.has-rail .site-header { padding-left: 76px; }
+}
+
+/* ---------- Book a call on Google Meet ---------- */
+.booking { grid-template-columns: auto minmax(0, 1fr) auto; max-width: 38rem; padding: 1.1rem 1.1rem 1.1rem 1.25rem; border-radius: 22px; }
+html[data-theme] .booking .booking__icon { width: 2.5rem; height: 2.5rem; color: var(--t-accent); }
+.booking__icon svg { width: 1.6rem; height: 1.6rem; stroke: currentColor; }
+.booking__facts { display: flex; flex-wrap: wrap; row-gap: 0.2rem; gap: 0.15rem 0; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 500; color: var(--t-text-soft, #C3C6CC); font-variant-numeric: var(--figures); }
+.booking__facts li + li::before { content: ""; display: inline-block; width: 1px; height: 0.8em; margin: 0 0.6rem; vertical-align: -0.05em; background: var(--t-edge-strong, rgba(255, 255, 255, 0.2)); }
+.booking__meta { margin-top: 0.3rem; }
+.booking .btn { gap: 0.5rem; white-space: nowrap; }
+.booking .btn .icon { width: 1.15em; height: 1.15em; }
+@media (max-width: 599.98px) {
+  .booking { grid-template-columns: auto minmax(0, 1fr); }
+}
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {

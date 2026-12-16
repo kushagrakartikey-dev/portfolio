@@ -2,7 +2,7 @@
 
 A single-page portfolio for Kushagra Kartikey, Supply Chain & Operations Professional (Delhi, India, open to relocation).
 
-It is plain HTML, CSS and JavaScript in a frosted "liquid glass" style with light and dark themes (following the visitor's system setting, with a switch in the nav), a neutral palette with one blue accent, Geist Sans and Geist Mono type, figures with even-width digits, results shown as graphics (gauges, before→after bars, unit dots) rather than paragraphs, smooth wheel scrolling, and six interactive 3D scenes built in three.js:
+It is plain HTML, CSS and JavaScript in a frosted "liquid glass" style with light and dark themes (following the visitor's system setting, with a switch in the nav), a neutral palette with one blue accent, Geist Sans and Geist Mono type, figures with even-width digits, results shown as graphics (gauges, before→after bars, unit dots) rather than paragraphs, smooth wheel scrolling, a section rail on wide screens (an icon for each section on a dashed route, with a glass marker that follows the page and can be dragged to scrub through it), a call-booking card for Google Meet, and six interactive 3D scenes built in three.js:
 - a globe of where the work has run;
 - a model of the coffee cooperative's capacity roadmap;
 - a container yard where a gantry crane stacks one container for each tool in the Skills list.

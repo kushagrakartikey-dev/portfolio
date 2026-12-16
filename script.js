@@ -164,12 +164,14 @@
   /* ---------- Scroll spy: marks the nav link of the section in view ---------- */
   function initScrollSpy() {
     if (!('IntersectionObserver' in window)) return;
-    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a[href^="#"]'));
+    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a[href^="#"], .rail__link[href^="#"]'));
     var map = {};
     links.forEach(function (link) {
       var id = link.getAttribute('href').slice(1);
       var section = document.getElementById(id);
-      if (section) map[id] = { link: link, section: section };
+      if (!section) return;
+      if (!map[id]) map[id] = { links: [], section: section };
+      map[id].links.push(link);
     });
     var ids = Object.keys(map);
     if (!ids.length) return;
@@ -179,7 +181,7 @@
         if (!entry.isIntersecting) return;
         links.forEach(function (l) { l.removeAttribute('aria-current'); });
         var hit = map[entry.target.id];
-        if (hit) hit.link.setAttribute('aria-current', 'true');
+        if (hit) hit.links.forEach(function (l) { l.setAttribute('aria-current', 'true'); });
       });
     }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
 
@@ -194,6 +196,109 @@
         }
       }, { threshold: [0.5] }).observe(hero);
     }
+  }
+
+  /* ---------- Section rail (wide screens): the glass marker rides the dashed route as the page scrolls.
+     Each stop maps to the scroll position where its section lands after a nav click, and the marker is
+     interpolated between stops, so it glides rather than jumps. Dragging the marker scrubs the page;
+     a tap on it opens the section under it. Below 1200px the rail is hidden and does no work. ---------- */
+  function initRail() {
+    var rail = document.querySelector('.rail');
+    if (!rail) return;
+    var inner = rail.querySelector('.rail__inner');
+    var thumb = rail.querySelector('.rail__thumb');
+    var links = Array.prototype.slice.call(rail.querySelectorAll('.rail__link'));
+    var items = links.map(function (link) {
+      return { link: link, li: link.parentNode, section: document.getElementById(link.getAttribute('href').slice(1)) };
+    }).filter(function (it) { return it.section; });
+    if (!items.length || !thumb) return;
+    var wide = window.matchMedia('(min-width: 1200px)');
+    var stops = [], lands = [], dragging = null, under = -1;
+
+    function measure() {
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      var y = window.scrollY;
+      stops = items.map(function (it) { return it.li.offsetTop; });
+      lands = items.map(function (it) {
+        var margin = parseFloat(window.getComputedStyle(it.section).scrollMarginTop) || 0;
+        return Math.min(max, Math.max(0, it.section.getBoundingClientRect().top + y - margin));
+      });
+      // Keep the stops in order even where the last sections share the page's foot
+      for (var i = 1; i < lands.length; i++) if (lands[i] <= lands[i - 1]) lands[i] = lands[i - 1] + 1;
+    }
+    // Scroll position → marker offset (and which stop it is over)
+    function toMarker(y) {
+      var n = lands.length;
+      if (y <= lands[0]) return { pos: stops[0], fade: clamp(1 - (lands[0] - y) / (window.innerHeight * 0.6), 0, 1), at: 0 };
+      for (var i = 0; i < n - 1; i++) {
+        if (y < lands[i + 1]) {
+          var t = (y - lands[i]) / (lands[i + 1] - lands[i]);
+          return { pos: lerp(stops[i], stops[i + 1], t), fade: 1, at: t < 0.5 ? i : i + 1, passed: i, t: t };
+        }
+      }
+      return { pos: stops[n - 1], fade: 1, at: n - 1, passed: n - 1, t: 1 };
+    }
+    // Marker offset → scroll position (for dragging)
+    function toScroll(pos) {
+      var n = stops.length;
+      pos = clamp(pos, stops[0], stops[n - 1]);
+      for (var i = 0; i < n - 1; i++) {
+        if (pos <= stops[i + 1]) {
+          var t = (pos - stops[i]) / (stops[i + 1] - stops[i] || 1);
+          return lerp(lands[i], lands[i + 1], t);
+        }
+      }
+      return lands[n - 1];
+    }
+    function paint(m) {
+      thumb.style.setProperty('--thumb-y', m.pos.toFixed(1) + 'px');
+      rail.style.setProperty('--thumb-o', m.fade.toFixed(3));
+      rail.classList.add('has-marker');
+      if (m.at !== under) {
+        if (under >= 0) items[under].link.classList.remove('is-under');
+        under = m.at;
+        items[under].link.classList.add('is-under');
+      }
+      items.forEach(function (it, i) { it.li.classList.toggle("is-passed", m.passed !== undefined && i < m.passed); });
+    }
+
+    onScroll(function () {
+      if (!wide.matches || dragging) return null;
+      measure();
+      var m = toMarker(window.scrollY);
+      return function () { paint(m); };
+    });
+
+    // Drag to scrub; a tap opens the section under the marker
+    thumb.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      measure();
+      var box = inner.getBoundingClientRect();
+      var current = parseFloat(thumb.style.getPropertyValue('--thumb-y')) || 0;
+      dragging = { id: e.pointerId, startY: e.clientY, offset: e.clientY - box.top - current, moved: false };
+      thumb.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    thumb.addEventListener('pointermove', function (e) {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      if (!dragging.moved && Math.abs(e.clientY - dragging.startY) < 4) return;
+      if (!dragging.moved) { dragging.moved = true; rail.classList.add('is-dragging'); }
+      var box = inner.getBoundingClientRect();
+      var pos = clamp(e.clientY - box.top - dragging.offset, stops[0], stops[stops.length - 1]);
+      var y = toScroll(pos);
+      try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, y); }
+      paint(toMarker(y));
+    });
+    function release(e) {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      var tapped = !dragging.moved;
+      dragging = null;
+      rail.classList.remove('is-dragging');
+      if (tapped && under >= 0) items[under].link.click();
+    }
+    thumb.addEventListener('pointerup', release);
+    thumb.addEventListener('pointercancel', release);
+    window.addEventListener('load', requestScrollFrame);
   }
 
   /* ---------- Scroll reveal: elements that arrive together rise in a short stagger, once ---------- */
@@ -3425,6 +3530,7 @@
   safely('header', initHeader);
   safely('menu', initMenu);
   safely('scroll spy', initScrollSpy);
+  safely('rail', initRail);
   safely('split text', initSplitText);
   safely('reveal', initReveal);
   safely('counters', initCounters);
