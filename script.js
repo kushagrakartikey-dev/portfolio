@@ -1294,8 +1294,9 @@
 
   function createStage(host, fov) {
     var THREE = window.THREE;
-    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    // Above 1.5x the pixels are too small for jagged edges to show, so the GPU skips multisampling there
     var pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    var renderer = new THREE.WebGLRenderer({ antialias: pixelRatio < 1.5, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(pixelRatio);
     renderer.setClearColor(0x000000, 0);
     host.insertBefore(renderer.domElement, host.firstChild);

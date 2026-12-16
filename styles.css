@@ -3305,28 +3305,15 @@ html[data-theme] .contact-link--accent :is(svg, .contact-link__detail) { color: 
 }
 html[data-theme] .copy-btn { background: var(--t-glass); border-color: var(--t-edge-strong); color: var(--t-text); }
 
-/* ---------- Mono micro-labels above each section heading ---------- */
-.section-title[data-eyebrow]::before {
-  content: attr(data-eyebrow);
-  display: block;
-  margin-bottom: 1.1rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  line-height: 1;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 /* ---------- Hero ---------- */
 .hero__pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   min-height: 36px;
+  max-width: 100%;
   margin-bottom: clamp(1.25rem, 0.9rem + 1vw, 1.75rem);
-  padding: 0.25rem 0.85rem 0.25rem 0.3rem;
+  padding: 0.25rem 0.9rem;
   border-radius: var(--radius-pill);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -3338,17 +3325,6 @@ html[data-theme] .copy-btn { background: var(--t-glass); border-color: var(--t-e
   transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease, scale var(--dur-fast) var(--ease-out);
 }
 .hero__pill:active { scale: 0.98; }
-.hero__pill-tag {
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--t-bg, #000);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 .hero__pill .icon { width: 0.95em; height: 0.95em; stroke: currentColor; transition: transform var(--dur-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
   .hero__pill:hover { color: var(--text); border-color: var(--line-strong); }
@@ -3356,8 +3332,8 @@ html[data-theme] .copy-btn { background: var(--t-glass); border-color: var(--t-e
 }
 [data-motion="full"] .hero__pill { animation: rise var(--dur-reveal) var(--ease-out) both; }
 [data-motion="reduced"] .hero__pill { animation: fade 900ms ease both; }
-/* The surname in brushed metal instead of a coloured gradient */
-html[data-theme] .hero__line + .hero__line .hero__ch { background-image: var(--t-metal); }
+/* The surname in the same ink as the first name: the name is not a gradient */
+html[data-theme] .hero__line + .hero__line .hero__ch { background-image: none; color: var(--t-text); }
 html[data-theme] .hero__location span { color: var(--t-edge-strong); }
 html[data-theme] .globe__caption { color: var(--t-text-muted); }
 html[data-theme] .ledger__item { box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg); }
@@ -3524,6 +3500,45 @@ html[data-theme] .motion-note { background: var(--t-glass-strong); border-color:
   html[data-theme] { --nav-h: 3.75rem; }
   html[data-theme] .site-header .nav { width: calc(100% - 1.5rem); padding-left: 0.6rem; }
 }
+
+/* ---------- Refinements after the unslop-anything review ---------- */
+/* Signature: each section heading is underlined by a short dashed shipping lane that draws itself
+   in once, left to right, as the heading arrives (same timing as before; a clip, so the dashes never
+   stretch). Reduced motion shows it already drawn. */
+html[data-theme] .section-title::after {
+  width: 3.25rem;
+  height: 2px;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--t-accent) 0 7px, transparent 7px 11px);
+}
+html[data-theme].js.reveal-ready .section-title.split::after {
+  transform: none;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 900ms var(--ease-in-out) 350ms;
+}
+html[data-theme].js.reveal-ready .section-title.split.is-visible::after { clip-path: inset(0); }
+html[data-motion="reduced"].js.reveal-ready .section-title.split::after { clip-path: none; transition: none; }
+
+/* Reduced motion: the About statement reads at full strength straight away */
+html[data-motion="reduced"] .is-lighting .light-w { opacity: 1; transition: none; }
+
+/* Icons stand on their own: no tinted tile behind every row (the hover tilt stays) */
+html[data-theme] :is(.stage__icon, .industry__icon, .booking__icon) { background: none; box-shadow: none; }
+
+/* Dots that only repeated the single accent carried no meaning */
+html[data-theme] :is(.project__cat, .sector-group__title)::before { content: none; }
+
+/* A 24px minimum target for the small text link under About */
+.about__more a { min-block-size: 24px; padding-block: 0.15rem; }
+
+/* Case study title: one ink, no highlighted phrase */
+html[data-theme] .case-hero__title em { color: inherit; }
+
+/* The hero's glow fades in from its top edge, so wide screens show no seam under the nav */
+html[data-theme] .hero::before { -webkit-mask-image: linear-gradient(180deg, transparent 18%, #000 36%); mask-image: linear-gradient(180deg, transparent 18%, #000 36%); }
+
+/* Firefox gets the same focus ring on the slider thumb */
+html[data-theme] .tradeoff__range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--t-bg), 0 0 0 6px var(--t-accent); }
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {
