@@ -3068,10 +3068,15 @@ html[data-theme="light"] {
   --t-text-muted: #5E626A;
   --t-accent: #0060CC;
   --t-accent-soft: rgba(0, 96, 204, 0.10);
-  --t-glass: rgba(255, 255, 255, 0.56);
-  --t-glass-hi: rgba(255, 255, 255, 0.86);
-  --t-glass-strong: rgba(250, 250, 252, 0.80);
-  --t-rim: rgba(255, 255, 255, 0.95);
+  --t-glass: rgba(255, 255, 255, 0.34);
+  --t-glass-hi: rgba(255, 255, 255, 0.66);
+  --t-glass-strong: rgba(252, 252, 254, 0.56);
+  --t-rim: #FFFFFF;
+  --t-rim-soft: rgba(255, 255, 255, 0.55);
+  --t-rim-low: rgba(255, 255, 255, 0.45);
+  --t-sheen: rgba(255, 255, 255, 0.55);
+  --t-inner-glow: rgba(255, 255, 255, 0.30);
+  --t-blur: blur(24px) saturate(185%);
   --t-edge: rgba(11, 12, 14, 0.08);
   --t-edge-strong: rgba(11, 12, 14, 0.16);
   --t-shadow: 0 1px 2px rgba(11, 12, 14, 0.04), 0 14px 34px -16px rgba(11, 12, 14, 0.16);
@@ -3082,9 +3087,10 @@ html[data-theme="light"] {
   --t-track: rgba(11, 12, 14, 0.08);
   --t-track-strong: rgba(11, 12, 14, 0.18);
   --t-metal: linear-gradient(115deg, #0B0C0E 0%, #2D3036 45%, #6B7078 100%);
-  --t-glow-a: rgba(255, 255, 255, 0.95);
-  --t-glow-b: rgba(205, 216, 232, 0.70);
-  --t-glow-c: rgba(222, 225, 232, 0.90);
+  --t-glow-a: rgba(255, 255, 255, 1);
+  --t-glow-b: rgba(150, 178, 224, 0.72);
+  --t-glow-c: rgba(196, 205, 222, 0.85);
+  --t-glow-d: rgba(0, 96, 204, 0.16);
 }
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -3096,11 +3102,16 @@ html[data-theme="dark"] {
   --t-accent: #4C9DFF;
   --t-accent-soft: rgba(76, 157, 255, 0.14);
   --t-glass: rgba(255, 255, 255, 0.045);
-  --t-glass-hi: rgba(255, 255, 255, 0.085);
-  --t-glass-strong: rgba(20, 21, 24, 0.72);
-  --t-rim: rgba(255, 255, 255, 0.12);
-  --t-edge: rgba(255, 255, 255, 0.08);
-  --t-edge-strong: rgba(255, 255, 255, 0.16);
+  --t-glass-hi: rgba(255, 255, 255, 0.09);
+  --t-glass-strong: rgba(20, 21, 25, 0.5);
+  --t-rim: rgba(255, 255, 255, 0.30);
+  --t-rim-soft: rgba(255, 255, 255, 0.12);
+  --t-rim-low: rgba(255, 255, 255, 0.07);
+  --t-sheen: rgba(255, 255, 255, 0.06);
+  --t-inner-glow: rgba(255, 255, 255, 0.035);
+  --t-blur: blur(26px) saturate(170%);
+  --t-edge: rgba(255, 255, 255, 0.09);
+  --t-edge-strong: rgba(255, 255, 255, 0.18);
   --t-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 46px -24px rgba(0, 0, 0, 0.85);
   --t-shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.35), 0 40px 90px -40px rgba(0, 0, 0, 0.9);
   --t-btn-bg: #F4F5F7;
@@ -3109,9 +3120,10 @@ html[data-theme="dark"] {
   --t-track: rgba(255, 255, 255, 0.08);
   --t-track-strong: rgba(255, 255, 255, 0.2);
   --t-metal: linear-gradient(115deg, #FFFFFF 0%, #D3D6DB 45%, #8B9098 100%);
-  --t-glow-a: rgba(140, 170, 220, 0.10);
-  --t-glow-b: rgba(255, 255, 255, 0.045);
-  --t-glow-c: rgba(76, 157, 255, 0.07);
+  --t-glow-a: rgba(120, 160, 225, 0.17);
+  --t-glow-b: rgba(255, 255, 255, 0.06);
+  --t-glow-c: rgba(76, 157, 255, 0.12);
+  --t-glow-d: rgba(150, 175, 230, 0.08);
 }
 
 /* Every themed region reads the same tokens (the :is() takes an id's weight, so it wins everywhere) */
@@ -3149,6 +3161,7 @@ html[data-theme] body::before {
     radial-gradient(38vmax 30vmax at 22% 18%, var(--t-glow-a), transparent 70%),
     radial-gradient(34vmax 28vmax at 82% 12%, var(--t-glow-b), transparent 72%),
     radial-gradient(44vmax 32vmax at 60% 88%, var(--t-glow-c), transparent 72%),
+    radial-gradient(26vmax 22vmax at 8% 64%, var(--t-glow-d), transparent 70%),
     var(--t-bg);
   pointer-events: none;
 }
@@ -3176,20 +3189,27 @@ html[data-theme] .case-hero::before { background: radial-gradient(42% 50% at 78%
 html[data-theme] :is(.ledger__item, .stage, .metric, .scope li, .theme, .industry, .card, .cert, .earlier li,
   .chips li, .tool-list li, .about__place, .contact-link, .booking, .case-facts li, .case-panel),
 html[data-theme] .gallery.is-active .project__card {
-  background: linear-gradient(180deg, var(--t-glass-hi) 0%, var(--t-glass) 60%);
-  border: 1px solid var(--t-edge);
-  box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow);
+  /* Liquid glass: a sheen across the top, a translucent body, and an edge that catches the light at
+     the top left and fades round the sides (drawn in the border box behind a transparent border) */
+  background:
+    linear-gradient(180deg, var(--t-sheen) 0%, transparent 38%) padding-box,
+    linear-gradient(180deg, var(--t-glass-hi) 0%, var(--t-glass) 72%) padding-box,
+    linear-gradient(150deg, var(--t-rim) 0%, var(--t-rim-soft) 24%, var(--t-edge) 55%, var(--t-edge-strong) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 -1px 0 var(--t-rim-low), inset 0 0 24px var(--t-inner-glow), var(--t-shadow);
   color: var(--t-text);
 }
 /* Real frosting where content moves behind the glass, or on the largest panels */
 html[data-theme] :is(.site-header .nav, .site-menu, .hero__pill, .ledger__item, .gallery.is-active .project__card,
-  .gallery__progress, .contact__grid, .booking, .case-facts li, .motion-note, .theme-toggle) {
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  backdrop-filter: blur(22px) saturate(165%);
+  .gallery__progress, .contact__grid, .booking, .case-facts li, .motion-note, .theme-toggle,
+  .stage, .metric, .theme, .industry, .card, .cert, .contact-link, .case-panel, .about__place) {
+  -webkit-backdrop-filter: var(--t-blur);
+  backdrop-filter: var(--t-blur);
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-theme] :is(.site-header .nav, .site-menu, .hero__pill, .ledger__item, .gallery.is-active .project__card,
-    .gallery__progress, .contact__grid, .booking, .case-facts li, .motion-note) {
+    .gallery__progress, .contact__grid, .booking, .case-facts li, .motion-note, .theme-toggle,
+    .stage, .metric, .theme, .industry, .card, .cert, .contact-link, .case-panel, .about__place) {
     -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--t-bg);
   }
 }
@@ -3198,10 +3218,9 @@ html[data-theme] [data-lean]::before { background: linear-gradient(150deg, var(-
 html[data-theme] [data-lean]::after { background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), var(--t-glass-hi), transparent 70%); }
 @media (hover: hover) and (pointer: fine) {
   html[data-theme] :is(.ledger__item, .stage, .metric, .theme, .industry, .card, .cert, .earlier li):hover {
-    border-color: var(--t-edge-strong);
-    box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg);
+    box-shadow: inset 0 1px 0 var(--t-rim), inset 0 -1px 0 var(--t-rim-low), inset 0 0 28px var(--t-inner-glow), var(--t-shadow-lg);
   }
-  html[data-theme] :is(.chips li, .tool-list li):hover { border-color: var(--t-edge-strong); box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow); }
+  html[data-theme] :is(.chips li, .tool-list li):hover { box-shadow: inset 0 1px 0 var(--t-rim), inset 0 0 18px var(--t-inner-glow), var(--t-shadow); }
 }
 
 /* One accent: every per-stage, per-project and per-sector hue becomes it */
@@ -3230,12 +3249,17 @@ html[data-theme] .site-header .nav {
   margin-inline: auto;
   padding: 0.3rem 0.375rem 0.3rem 0.75rem;
   border-radius: var(--radius-pill);
-  background: var(--t-glass-strong);
-  border: 1px solid var(--t-edge);
-  box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow);
-  transition: box-shadow 300ms var(--ease-out), background-color 300ms ease;
+  background:
+    linear-gradient(180deg, var(--t-sheen) 0%, transparent 60%) padding-box,
+    linear-gradient(var(--t-glass-strong), var(--t-glass-strong)) padding-box,
+    linear-gradient(150deg, var(--t-rim) 0%, var(--t-rim-soft) 30%, var(--t-edge) 60%, var(--t-edge-strong) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 0 20px var(--t-inner-glow), var(--t-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  transition: box-shadow 300ms var(--ease-out);
 }
-html[data-theme] .site-header.is-scrolled .nav { box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg); }
+html[data-theme] .site-header.is-scrolled .nav { box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 0 20px var(--t-inner-glow), var(--t-shadow-lg); }
 html[data-theme] { --nav-h: 3.875rem; }
 html[data-theme] .wordmark__mark { background: var(--t-text); color: var(--t-bg); border: 0; }
 html[data-theme] .site-footer .wordmark__mark { background: var(--t-text); color: var(--t-bg); }
@@ -3301,7 +3325,7 @@ html[data-theme] .contact-link.contact-link--accent { background: var(--t-btn-bg
 html[data-theme] .contact-link--accent :is(svg, .contact-link__detail) { color: var(--t-btn-fg); }
 @media (hover: hover) and (pointer: fine) {
   html[data-theme] .contact-link.contact-link--accent:hover { background: var(--t-btn-hover); box-shadow: var(--t-shadow); }
-  html[data-theme] .contact-link:hover { border-color: var(--t-edge-strong); background: var(--t-glass-hi); }
+  html[data-theme] .contact-link:not(.contact-link--accent):hover { box-shadow: inset 0 1px 0 var(--t-rim), inset 0 0 28px var(--t-inner-glow), var(--t-shadow-lg); }
 }
 html[data-theme] .copy-btn { background: var(--t-glass); border-color: var(--t-edge-strong); color: var(--t-text); }
 
@@ -3340,7 +3364,7 @@ html[data-theme] .ledger__item { box-shadow: inset 0 1px 0 var(--t-rim), var(--t
 html[data-theme] .hero [data-lean]::before { background: linear-gradient(150deg, var(--t-rim), transparent 38%, transparent 62%, var(--t-edge-strong)); }
 html[data-theme] .hero [data-lean]::after { background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), var(--t-glass-hi), transparent 70%); }
 @media (hover: hover) and (pointer: fine) {
-  html[data-theme] .hero .ledger__item:hover { border-color: var(--t-edge-strong); box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg); }
+  html[data-theme] .hero .ledger__item:hover { border-color: transparent; box-shadow: inset 0 1px 0 var(--t-rim), inset 0 -1px 0 var(--t-rim-low), inset 0 0 28px var(--t-inner-glow), var(--t-shadow-lg); }
 }
 html[data-theme="light"] .float-window__inner { box-shadow: 0 28px 60px -22px rgba(11, 12, 14, 0.35), 0 0 0 1px rgba(11, 12, 14, 0.08); }
 
@@ -3439,9 +3463,7 @@ html[data-theme] .contact__grid::after {
 }
 html[data-theme] .contact__email a { text-decoration-color: var(--t-edge-strong); }
 @media (hover: hover) and (pointer: fine) { html[data-theme] .contact__email a:hover { text-decoration-color: var(--t-text); } }
-html[data-theme] .contact-link { background: var(--t-glass); border-color: var(--t-edge); }
 html[data-theme] .contact-link svg { color: var(--t-text); }
-html[data-theme] .booking { border-color: var(--t-edge); }
 html[data-theme] .booking__icon { background: var(--t-glass-hi); color: var(--t-text); box-shadow: inset 0 0 0 1px var(--t-edge); }
 html[data-theme] .booking__title { color: var(--t-text); }
 html[data-theme] .booking__meta { color: var(--t-text-muted); }
@@ -3499,6 +3521,11 @@ html[data-theme] .motion-note { background: var(--t-glass-strong); border-color:
 @media (max-width: 599.98px) {
   html[data-theme] { --nav-h: 3.75rem; }
   html[data-theme] .site-header .nav { width: calc(100% - 1.5rem); padding-left: 0.6rem; }
+  /* Small tiles keep the glass look without paying for live frosting on a phone */
+  html[data-theme] :is(.stage, .metric, .theme, .industry, .card, .cert, .contact-link, .about__place) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* ---------- Refinements after the unslop-anything review ---------- */
