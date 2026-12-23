@@ -45,18 +45,18 @@
 - Value-chain diagnostic: **5 of 7** — value-chain stages missing or under capacity, mapped as a DHL consultant; ranked 8 export blockers.
 - DSO **70 → 30 days, projected**: order-to-cash modelling and buyer renegotiations.
 - **~USD 33K** liquidity released, projected; presented to cooperative leadership and DHL stakeholders.
-- Capacity: A 4-phase, 24-month roadmap to the first direct-export container: **6–8** owned washing stations and **50%+** in-house hulling for **2,000** smallholder farms.
+- Capacity: A 4-phase, 24-month roadmap to the first direct-export container: **6–8** owned washing stations and **50%+** in-house hulling for **2,000** smallholder farms. Approved by cooperative leadership and being implemented (owner, December 2026).
 - Compliance: **proposed** EUDR/HREDD traceability framework, farm-level geolocation across **all 2,000 member farms**; Incoterms, customs and export documentation for direct EU market access.
 - Quality and capex: hulling and a cupping lab brought in-house so cup quality can be verified; **~USD 82K** of hulling and cupping-lab equipment moved ahead of a **USD 92K** roastery, to capture a **$0.30/lb** certification premium.
 
-**Decathlon Sports India** — Department Manager. Lucknow, India. Dec 2023 – Oct 2025. Racquet and team sports. Exactly these seven results:
+**Decathlon Sports India** — Department Manager. Lucknow, India. Dec 2023 – Jun 2025. Racquet and team sports. Exactly these seven results:
 - **95%+** stock availability (stock targets and replenishment orders in the in-house WMS; clearing discounted stock before new intake)
 - Monthly targets met for **8+** consecutive months (100% planogram compliance)
 - **30%** reduction in inbound delays (cross-functional coordination with logistics)
 - **35%** reduction in omnichannel order errors (training teammates on the ordering platforms)
 - **40%** reduction in KPI analysis time (automated weekly reporting in Excel, Power BI, MySQL, Tableau)
 - **96%** customer satisfaction
-- **10%** month-over-month digital sales growth
+- **10%** month-over-month digital sales growth for **8** consecutive months
 
 **BWF (Badminton World Federation)**, as the site shows it. The event was the Syed Modi International Badminton Championship 2023, a BWF World Tour Super 300 in Lucknow; do not name the championship on the site, and tag the role "World Tour Super 300 event". Nov 2023 – Dec 2023. Role from resume: Event Coordinator, Transport & Accommodation.
 - Transport for **480+** participants with 3PL partners; **95%** on-time; 7 functional teams
@@ -131,7 +131,7 @@ Sixteen industries in four groups, each with the evidence behind it. Never claim
 
 - MBA, Operations & Supply Chain Management — Universal AI University, Mumbai — 2025 – 2027
 - MBA, International Business — University of Economics – Varna, Bulgaria — 2026 – 2027
-- Bachelor of Computer Applications (BCA) — Manipal University Jaipur — 2023 – 2026
+- Bachelor of Computer Applications (BCA) — Manipal University Jaipur, Online — 2023 – 2026
 - Leadership: Board Member, Universal Consulting Group, Universal AI University, Mumbai
 - Publication: Pace Gen: Connecting Sports & Technology, research paper, 2022 (Paper ID: CEFT20164)
 - Certifications (exactly nine, linked to their Coursera URLs in `index.html`): Six Sigma Black Belt (Kennesaw State University); Supply Chain Logistics (Rutgers University); Airbus Supply Chain Specialist (Airbus Beyond); Project Management Essentials (Howard University School of Business); Operations and Process Management (Illinois Institute of Technology); Google Cloud Data Analytics Professional Certificate (Google); Google IT Support (Google); SAP Professional Fundamentals (SAP); Excel Skills for Business: Advanced (Macquarie University).
