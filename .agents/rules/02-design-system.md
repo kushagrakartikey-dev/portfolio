@@ -59,7 +59,7 @@ Owner's decisions (October 2026):
 
 1. **Header:**
    - liquid glass (`.site-header, .glass`: blur 18px, saturate 170%, a top rim; near-opaque without `backdrop-filter` or under `prefers-reduced-transparency`);
-   - logo mark and name, eight links, the **Animations switch** and the gradient "Download resume";
+   - logo mark and name, eight links, the **Animations switch** and the theme switch (no resume button in the nav or hero; the resume is linked from Contact and the footer);
    - no progress line;
    - a Menu button below 1200px.
 2. **Hero:**

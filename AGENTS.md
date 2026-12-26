@@ -19,7 +19,7 @@ A single-page static website, published with **GitHub Pages** so anyone with the
 | `styles.css` | Design tokens (section 2) and all styling |
 | `script.js` | Motion modes and the Animations switch, menu, scroll spy, reveals, split headings and staggered tiles, one shared scroll loop (word lighting, spine, frames, projects gallery and its steps), counters, tile lean, magnetic buttons, copy email, three.js scenes (globe, roadmap model, container yard) |
 | `README.md` | GitHub Pages deployment guide for the owner |
-| `assets/documents/resume.pdf` | Target of every "Download resume" button |
+| `assets/documents/resume.pdf` | Target of the Resume links in Contact and the footer |
 | `assets/images/` | Project dashboard screenshots, WebP, `-640` and `-1200` widths; `social-card.jpg` (1200×630 link preview) |
 | `assets/logos/` | Official DHL, Decathlon and BWF logos (SVG, unaltered), shown beside those roles |
 | `assets/fonts/` | Sora and Inter variable fonts (self-hosted subsets with ₹ and arrows) + OFL licences |

@@ -21,7 +21,7 @@ kushagra-kartikey-portfolio-3d/
 ├── README.md                  This file
 └── assets/
     ├── documents/
-    │   └── resume.pdf         The file behind every "Download resume" button
+    │   └── resume.pdf         The file behind the Resume links in Contact and the footer
     ├── images/                Project dashboard screenshots (WebP, 640 and 1200 px wide)
     ├── logos/                 Official DHL, Decathlon and BWF logos (SVG), shown beside those roles
     ├── icons/
