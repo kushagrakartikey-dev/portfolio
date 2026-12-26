@@ -352,7 +352,7 @@
     var email = 'kushagrakartikey29@gmail.com';
     var booking = document.querySelector('[data-booking]');
     var external = [
-      ['Schedule a Google Meet', booking && booking.getAttribute('href'), '#i-video'],
+      ['Book a 20-minute Google Meet', booking && booking.getAttribute('href'), '#i-video'],
       ['LinkedIn', linkHref('.contact-link[href*="linkedin.com"]'), '#i-external'],
       ['GitHub', linkHref('.contact-link[href*="github.com"]'), '#i-github'],
       ['WhatsApp', linkHref('.contact-link[href*="wa.me"]'), '#i-external']
