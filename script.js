@@ -692,17 +692,25 @@
      Each effect reads what it needs and returns a function that writes (transforms, classes),
      so every read in a frame happens before any write. */
   var scrollEffects = [];
-  var scrollRaf = 0;
+  var scrollRaf = 0, syncedY = -1;
   function runScrollFrame() {
     scrollRaf = 0;
     var vh = window.innerHeight;
     var writes = scrollEffects.map(function (read) { return read(vh); });
     writes.forEach(function (write) { if (write) write(); });
   }
+  // The smooth scroll calls this right after it moves the page, so every linked effect is drawn in the
+  // same frame as the page itself instead of one frame behind it
+  function syncScrollFrame() {
+    if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
+    syncedY = window.scrollY;
+    runScrollFrame();
+  }
+  function onScrollEvent() { if (window.scrollY !== syncedY) { syncedY = -1; requestScrollFrame(); } }
   function requestScrollFrame() { if (!scrollRaf) scrollRaf = window.requestAnimationFrame(runScrollFrame); }
   function onScroll(read) {
     if (!scrollEffects.length) {
-      window.addEventListener('scroll', requestScrollFrame, { passive: true });
+      window.addEventListener('scroll', onScrollEvent, { passive: true });
       window.addEventListener('resize', requestScrollFrame);
     }
     scrollEffects.push(read);
@@ -1436,9 +1444,10 @@
       raf = 0; last = 0; written = -1;
     }
     function to(y) {
-      written = Math.round(y);
+      written = y; // fractions kept: whole pixels would make the slow end of the glide step
       try { window.scrollTo({ top: written, left: 0, behavior: 'instant' }); }
       catch (e) { window.scrollTo(0, written); }
+      syncScrollFrame();
     }
     function frame(time) {
       raf = 0;
@@ -1447,8 +1456,8 @@
       // A slow frame still covers its share of the distance, so a busy page never scrolls in slow motion
       var dt = last ? Math.min(0.1, (time - last) / 1000) : 1 / 60;
       last = time;
-      current += (target - current) * (1 - Math.exp(-dt * 9));
-      if (Math.abs(target - current) < 0.5) { current = target; to(current); stop(); return; }
+      current += (target - current) * (1 - Math.exp(-dt * 6.5));
+      if (Math.abs(target - current) < 0.3) { current = target; to(current); stop(); return; }
       to(current);
       raf = window.requestAnimationFrame(frame);
     }
@@ -1737,6 +1746,7 @@
     else v.set(rgb[0], rgb[1], rgb[2]);
   }
   function toneMaterial(mat, light) {
+    if (mat.userData && mat.userData.keepTone) return;
     var THREE = window.THREE, ud = mat.userData;
     if (!ud.base) {
       ud.base = { color: mat.color ? readColour(mat.color) : null, blending: mat.blending, u: {} };
@@ -1774,11 +1784,12 @@
     });
   }
 
-  function createStage(host, fov) {
+  function createStage(host, fov, opts) {
+    opts = opts || {};
     var THREE = window.THREE;
     // Above 1.5x the pixels are too small for jagged edges to show, so the GPU skips multisampling there
-    var pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    var renderer = new THREE.WebGLRenderer({ antialias: pixelRatio < 1.5, alpha: true, powerPreference: 'low-power' });
+    var pixelRatio = Math.min(window.devicePixelRatio || 1, opts.ratio || 2);
+    var renderer = new THREE.WebGLRenderer({ antialias: opts.antialias || pixelRatio < 1.5, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(pixelRatio);
     renderer.setClearColor(0x000000, 0);
     host.insertBefore(renderer.domElement, host.firstChild);
@@ -1799,11 +1810,11 @@
     };
     var rafId = 0, last = 0, lost = false, frames = 0, slow = 0;
 
-    /* Frame budget: if this scene keeps missing frames on a slower device, step its resolution
-       down (2 → 1.5 → 1.25 → 1) so the motion stays smooth. It never steps back up, so it cannot
-       oscillate. The scene's own resize hook re-derives anything sized in device pixels. */
-    function lowerResolution() {
-      var next = stage.pixelRatio > 1.5 ? 1.5 : stage.pixelRatio > 1.25 ? 1.25 : 1;
+    /* Frame budget: if this scene keeps missing frames on a slower device, step its resolution down
+       so the motion stays smooth. Once it has run smoothly for a few seconds it may step back up, once,
+       so a busy moment (or a background tab) never leaves it soft, and it cannot oscillate. */
+    var full = pixelRatio, floor = Math.min(full, opts.minRatio || 1), smooth = 0, raised = false;
+    function setResolution(next) {
       stage.pixelRatio = next;
       renderer.setPixelRatio(next);
       stage.width = 0;
@@ -1814,13 +1825,14 @@
       rafId = 0;
       if (lost) return;
       var raw = last ? time - last : 0;
-      if (raw > 0 && raw < 250) {
+      if (raw > 0 && raw < 80) { // longer gaps are a paused or throttled page, not a slow scene
         frames++;
-        if (raw > 22) slow++;
-        if (frames >= 90) {
-          if (slow > 60 && stage.pixelRatio > 1) lowerResolution();
+        if (raw > 22) { slow++; smooth = 0; } else smooth++;
+        if (frames >= 45) {
+          if (slow > 22 && stage.pixelRatio > floor) setResolution(Math.max(floor, stage.pixelRatio > 1.5 ? 1.5 : stage.pixelRatio > 1.25 ? 1.25 : 1));
           frames = slow = 0;
         }
+        if (smooth > 300 && !raised && stage.pixelRatio < full) { raised = true; setResolution(full); }
       }
       var dt = last ? Math.min(0.05, (time - last) / 1000) : 1 / 60;
       last = time;
@@ -1832,7 +1844,17 @@
       if (stage.animating() && stage.onScreen && !document.hidden) rafId = window.requestAnimationFrame(frame);
       else last = 0;
     }
+    // Shaders compile in the background before the first frame, so a scene arriving never stalls the scroll
+    var prepared = 0;
+    function prepare() {
+      prepared = 1;
+      if (stage.themable) toneScene(stage);
+      var go = function () { prepared = 2; stage.requestRender(); };
+      if (!renderer.compileAsync || !renderer.getContext().getExtension('KHR_parallel_shader_compile')) { go(); return; }
+      renderer.compileAsync(stage.scene, stage.camera).then(go, go);
+    }
     stage.requestRender = function () {
+      if (prepared < 2) { if (!prepared) window.setTimeout(function () { if (!prepared) prepare(); }, 0); return; }
       if (!rafId && !lost && stage.onScreen && !document.hidden) rafId = window.requestAnimationFrame(frame);
     };
 
@@ -1871,6 +1893,19 @@
   }
 
   /** Build lazy Three.js stages reliably on intersection, rapid scroll jumps, or hash navigation. */
+  var stageQueue = [];
+  /** On computers, build the scenes one at a time while the page is idle, before the reader reaches them. */
+  function buildAhead() {
+    var c = navigator.connection;
+    if (!finePointer() || window.innerWidth < 1024 || (c && c.saveData)) return;
+    var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 200); };
+    function next() {
+      var job = stageQueue.shift();
+      if (!job) return;
+      idle(function () { job(); window.setTimeout(next, 900); }, { timeout: 4000 });
+    }
+    window.setTimeout(next, 2500); // the hero settles first
+  }
   function observeStageStart(host, start) {
     var done = false, io = null;
     function trigger() {
@@ -1893,6 +1928,7 @@
       io.observe(host);
     }
     window.addEventListener('scroll', check, { passive: true });
+    stageQueue.push(trigger);
     check();
   }
 
@@ -3158,10 +3194,12 @@
       placed.length = 0;
       labelDefs.forEach(function (d, i) {
         var l = labels[i];
+        // Measured again as it appears: the page's typeface may have arrived after the scene was built
+        if (!l.fit && clock >= d.show) { l.fit = true; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
         tmpV.copy(d.at).project(camera);
         var sx = (tmpV.x * 0.5 + 0.5) * w;
         var sy = (-tmpV.y * 0.5 + 0.5) * h;
-        var x = clamp(sx - l.w / 2, 4, w - l.w - 4);
+        var x = clamp(sx - l.w / 2, 10, w - l.w - 10);
         var y = sy - l.h - 10;
         // Nudge a label up if it would cover one already placed
         for (var n = 0; n < placed.length; n++) {
@@ -3222,11 +3260,11 @@
     var wide = window.matchMedia('(min-width: 1024px)');
 
     var NAVY = 0x0B1426, NAVY_950 = 0x060B18, NAVY_700 = 0x172848, SOFT = 0xB6C2D9, INK = 0x06101F;
-    var ACCENT = 0xFFB648, CYAN = 0x22D3EE;
-    // One bright livery per tool, all with dark ink: SAP blue, WMS cyan, Excel emerald, Power BI amber,
-    // Tableau coral, MySQL ice, Python periwinkle, RPA teal
-    var LIVERY = [[0x4D8DFF, INK], [CYAN, INK], [0x34D399, INK], [ACCENT, INK],
-                  [0xFF7A66, INK], [0xE6EEFF, INK], [0x8B9CFF, INK], [0x2DD4BF, INK]];
+    var ACCENT = 0x3F86FF, CYAN = 0x7F93B8;
+    // The same paint as the container stage after the hero: brand blue, white, steel and slate
+    var PAPER = 0xF4F6F9;
+    var LIVERY = [[0x1A64EA, PAPER], [0xD9DEE7, INK], [0x47505F, PAPER], [0x1A64EA, PAPER],
+                  [0xD9DEE7, INK], [0x6B7688, PAPER], [0x1A64EA, PAPER], [0xD9DEE7, INK]];
     // A 20 ft container's proportions (6.06 × 2.59 × 2.44 m)
     var L = 1.5, H = 0.64, W = 0.6, GAP = 0.06;
     var STACK_X = -1.25, PICK_X = 1.95, LEG_X = 3.15, LEG_Z = 0.62, LEG_H = 3.9;
@@ -3373,10 +3411,12 @@
     var containers = YARD_TOOLS.map(function (name, i) {
       var livery = LIVERY[i];
       var mesh = new THREE.Mesh(boxGeo, face(livery[0], 16));
+      mesh.material.userData.keepTone = true; // paint is paint in both themes
       mesh.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: mixHex(livery[0], NAVY, 0.6) })));
       var label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({
         map: labelTexture(name, livery[1]), transparent: true, depthWrite: false
       }));
+      label.material.userData.keepTone = true; // lettering keeps its ink in both themes
       label.position.z = W / 2 + 0.004;
       mesh.add(label);
       mesh.visible = false;
@@ -3709,9 +3749,9 @@
     // Four domain quadrants × 4 extruded architectural pillars (16 total)
     var clusters = [
       { cx: -0.95, cz: -0.88, color: 0x2997FF, heights: [0.92, 0.64, 0.78, 0.52] },
-      { cx: 0.95,  cz: -0.88, color: 0xFFB648, heights: [0.68, 0.96, 0.58, 0.82] },
-      { cx: -0.95, cz: 0.88,  color: 0x22D3EE, heights: [0.80, 0.56, 0.94, 0.70] },
-      { cx: 0.95,  cz: 0.88,  color: 0x34D399, heights: [0.62, 0.84, 0.54, 0.90] }
+      { cx: 0.95,  cz: -0.88, color: 0xD9DEE7, heights: [0.68, 0.96, 0.58, 0.82] },
+      { cx: -0.95, cz: 0.88,  color: 0x7C8BA5, heights: [0.80, 0.56, 0.94, 0.70] },
+      { cx: 0.95,  cz: 0.88,  color: 0x6FA6FF, heights: [0.62, 0.84, 0.54, 0.90] }
     ];
     var caps = [];
     var padGeo = new THREE.BoxGeometry(1.18, 0.03, 1.12);
@@ -4059,11 +4099,9 @@
   function buildFlow(host, panel) {
     var THREE = window.THREE;
     var small = window.matchMedia('(max-width: 767.98px)').matches;
-    var stage = createStage(host, small ? 34 : 28);
+    var stage = createStage(host, small ? 34 : 28, { ratio: 1.5, minRatio: 1.25, antialias: true });
     stage.themable = false; // lit by its own studio in both themes
-    stage.pixelRatio = Math.min(stage.pixelRatio, small ? 1.5 : 1.75);
     var renderer = stage.renderer, scene = stage.scene, camera = stage.camera;
-    renderer.setPixelRatio(stage.pixelRatio);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene.environment = studioEnvironment(THREE, renderer);
@@ -4076,7 +4114,7 @@
     var key = new THREE.DirectionalLight(0xFFFFFF, 1.55);
     key.position.set(-3.5, 12, 6);
     key.castShadow = true;
-    key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+    key.shadow.mapSize.set(small ? 1024 : 1536, small ? 1024 : 1536);
     var sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 32;
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 5;
     scene.add(key);
@@ -4088,24 +4126,71 @@
     boxes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(boxes);
 
-    // The house mark, stencilled on both long sides
-    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    // Markings on both long sides. The nine boxes at the front of the finished stack carry results from my
+    // roles; every other face carries a discipline and its stage in the value chain.
+    var RESULTS = [
+      ['95%+', 'Stock availability', 'Decathlon'], ['−30%', 'Inbound delays', 'Decathlon'], ['−35%', 'Order errors', 'Decathlon'],
+      ['70 → 30', 'DSO in days, projected', 'DHL'], ['−40%', 'KPI analysis time', 'Decathlon'], ['−15%', 'Vendor costs', 'BWF event'],
+      ['96%', 'Customer satisfaction', 'Decathlon'], ['480+', 'Participants moved', 'BWF event'], ['95%', 'On-time transport', 'BWF event']
+    ];
+    var FIELDS = [
+      ['S&OP', 'Plan'], ['Strategic|sourcing', 'Source'], ['Lean|Six Sigma', 'Make'], ['Logistics', 'Deliver'], ['Working|capital', 'Enable'],
+      ['Demand|forecasting', 'Plan'], ['Procurement', 'Source'], ['Trade|compliance', 'Deliver'], ['Inventory', 'Plan'],
+      ['Traceability', 'Enable'], ['Vendor|negotiation', 'Source'], ['Warehousing', 'Deliver']
+    ];
+    var ACROSS = 3, DOWN = 8, cw = 682, ch = 256;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 2048;
     var cx = cv.getContext('2d');
-    cx.fillStyle = '#fff'; cx.font = '700 118px "Geist", Arial, sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'center';
-    cx.fillText('KK', 128, 68);
-    var markTex = new THREE.CanvasTexture(cv); markTex.anisotropy = 4;
-    var plate = new THREE.PlaneGeometry(0.72, 0.36);
-    var back = plate.clone().rotateY(Math.PI).translate(-0.68, 0.1, -W / 2 + 0.018);
-    plate.translate(0.68, 0.1, W / 2 - 0.018);
-    var mp = new Float32Array(plate.attributes.position.count * 6), mu = new Float32Array(plate.attributes.uv.count * 4), idx = [];
-    mp.set(plate.attributes.position.array, 0); mp.set(back.attributes.position.array, plate.attributes.position.array.length);
-    mu.set(plate.attributes.uv.array, 0); mu.set(back.attributes.uv.array, plate.attributes.uv.array.length);
-    [0, plate.attributes.position.count].forEach(function (o) { Array.prototype.forEach.call(plate.index.array, function (i) { idx.push(i + o); }); });
+    function type(text, weight, size, x, y, max, align, alpha) {
+      cx.font = weight + ' ' + size + 'px "Geist", Arial, sans-serif';
+      while (cx.measureText(text).width > max && size > 20) { size -= 3; cx.font = weight + ' ' + size + 'px "Geist", Arial, sans-serif'; }
+      cx.textAlign = align; cx.globalAlpha = alpha; cx.fillText(text, x, y);
+    }
+    cx.fillStyle = '#fff'; cx.textBaseline = 'alphabetic';
+    if ('letterSpacing' in cx) cx.letterSpacing = '-2px';
+    RESULTS.concat(FIELDS).forEach(function (l, k) {
+      var ox = (k % ACROSS) * cw + 34, oy = Math.floor(k / ACROSS) * ch, wide = cw - 68;
+      if (k < RESULTS.length) {
+        type(l[0], 700, 136, ox, oy + 134, wide * 0.72, 'left', 1);
+        type(l[2], 600, 36, ox + wide, oy + 70, wide * 0.3, 'right', 0.82);
+        type(l[1], 600, 52, ox, oy + 212, wide, 'left', 0.95);
+      } else {
+        var lines = l[0].split('|');
+        if (lines.length > 1) { type(lines[0], 700, 92, ox, oy + 104, wide * 0.76, 'left', 1); type(lines[1], 700, 92, ox, oy + 196, wide, 'left', 1); }
+        else type(lines[0], 700, 116, ox, oy + 164, wide, 'left', 1);
+        type(l[1], 600, 36, ox + wide, oy + 60, wide * 0.24, 'right', 0.82);
+      }
+    });
+    var markTex = new THREE.CanvasTexture(cv);
+    markTex.colorSpace = THREE.SRGBColorSpace;
+    markTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    var plate = new THREE.PlaneGeometry(2.2, 0.826);
+    var back = plate.clone().rotateY(Math.PI).translate(0, 0, -W / 2 + 0.014);
+    plate.translate(0, 0, W / 2 - 0.014);
+    var nv = plate.attributes.position.count, idx = [];
+    var mp = new Float32Array(nv * 6), mn = new Float32Array(nv * 6), mu = new Float32Array(nv * 4), ms = new Float32Array(nv * 2);
+    [plate, back].forEach(function (g, o) {
+      mp.set(g.attributes.position.array, o * nv * 3); mn.set(g.attributes.normal.array, o * nv * 3); mu.set(g.attributes.uv.array, o * nv * 2);
+      for (var q = 0; q < nv; q++) ms[o * nv + q] = o;
+      Array.prototype.forEach.call(g.index.array, function (n) { idx.push(n + o * nv); });
+    });
     var markGeo = new THREE.BufferGeometry();
     markGeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    markGeo.setAttribute('normal', new THREE.BufferAttribute(mn, 3));
     markGeo.setAttribute('uv', new THREE.BufferAttribute(mu, 2));
+    markGeo.setAttribute('aSide', new THREE.BufferAttribute(ms, 1));
+    var cells = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); // front (u, v), back (u, v)
+    markGeo.setAttribute('aCell', cells);
     markGeo.setIndex(idx);
-    var marks = new THREE.InstancedMesh(markGeo, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, depthWrite: false, opacity: 0.92 }), N);
+    function cell(k) { return [(k % ACROSS) * cw / 2048, 1 - (Math.floor(k / ACROSS) + 1) * ch / 2048]; }
+    // Lit like the steel beneath it, so the lettering reads as paint rather than a sticker
+    var ink = new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.55, metalness: 0, envMapIntensity: 0.9 });
+    ink.onBeforeCompile = function (shader) {
+      shader.vertexShader = 'attribute vec4 aCell;\nattribute float aSide;\n' + shader.vertexShader.replace('#include <uv_vertex>',
+        '#include <uv_vertex>\nvMapUv = uv * vec2(' + (cw / 2048).toFixed(6) + ', ' + (ch / 2048).toFixed(6) + ') + mix(aCell.xy, aCell.zw, aSide);');
+    };
+    var marks = new THREE.InstancedMesh(markGeo, ink, N);
+    marks.receiveShadow = true;
     marks.frustumCulled = false;
     marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(marks);
@@ -4139,6 +4224,10 @@
       });
       boxes.setColorAt(i, colour.set(hex));
       marks.setColorAt(i, colour.set(hex === WHITE ? 0x15181D : 0xF4F6F9));
+      // Read from the top left of the finished stack, as a page is
+      var place9 = (rows - 1 - r) * cols + c, front = d === deep - 1 && place9 < RESULTS.length ? place9 : RESULTS.length + i % FIELDS.length;
+      var cf = cell(front), cb = cell(RESULTS.length + (i + 5) % FIELDS.length);
+      cells.setXYZW(i, cf[0], cf[1], cb[0], cb[1]);
       i++;
     }
     var slotQ = new THREE.Quaternion();
@@ -4250,7 +4339,7 @@
       ray.ray.intersectPlane(plane, mouse.hit);
     }
 
-    var base = 17;
+    var base = 17, settled = false;
     stage.onResize = function (w, h) {
       // Keep the whole stack in frame on any shape of screen
       var tan = Math.tan(camera.fov * Math.PI / 360), wide = small ? 5.0 : 13.4, tall = small ? 10.4 : 9.2;
@@ -4273,6 +4362,9 @@
       mouse.ly += ((still ? 0 : mouse.y) - mouse.ly) * (1 - Math.exp(-dt * 3));
       var q = place();
       shoot(q);
+      // Once the stack stands still its shadow does too
+      renderer.shadowMap.autoUpdate = q < 0.999 || !settled;
+      settled = q >= 0.999;
       if (!still && q < 0.9) { if (mouse.on) aim(); drift(Math.min(dt, 1 / 30)); }
     };
     // Settle the drift before anyone sees it
@@ -4328,15 +4420,109 @@
     });
   }
 
-  /* ---------- Projects open as a panel: an inset card that grows to the full width as it arrives ---------- */
+  /* ---------- Panels: an inset card that opens to the full width as it arrives. Projects open a backdrop
+     behind their cards; Contact ("self") opens itself. Only the one element is written, never a custom
+     property that would restyle everything inside it. ---------- */
   function initPanels() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-panel]'), function (el) {
+      var self = el.getAttribute('data-panel') === 'self', face = el;
+      if (!self) {
+        face = document.createElement('span');
+        face.className = 'panel-face';
+        face.setAttribute('aria-hidden', 'true');
+        el.insertBefore(face, el.firstChild);
+        el.classList.add('has-face');
+      }
       onScroll(function (vh) {
         var r = el.getBoundingClientRect();
         if (r.bottom < -vh * 0.5 || r.top > vh * 1.2) return null;
-        var open = reducedMotion() ? 1 : smoothstep(vh, vh * 0.12, r.top) * smoothstep(vh * 0.2, vh * 0.9, r.bottom);
-        return function () { el.style.setProperty('--open', open.toFixed(4)); };
+        var open = reducedMotion() ? 1 : smoothstep(vh, vh * 0.12, r.top) * (self ? 1 : smoothstep(vh * 0.2, vh * 0.9, r.bottom));
+        var side = (1 - open) * clamp(r.width * 0.05, 14, 72);
+        return function () {
+          face.style.clipPath = open > 0.999 ? 'none' : 'inset(0 ' + side.toFixed(1) + 'px round ' + ((1 - open) * 36).toFixed(1) + 'px)';
+        };
       });
+    });
+  }
+
+  /* ---------- About: a freight route runs down the value chain. The line winds past the five stages and a
+     container travels its leading edge with the scroll. The drawn part is revealed by sliding a window over
+     a finished line (two transforms), so nothing is repainted while the page moves. ---------- */
+  function initRoute() {
+    var chain = document.querySelector('.chain');
+    if (!chain) return;
+    var stops = Array.prototype.slice.call(chain.children);
+    var NS = 'http://www.w3.org/2000/svg';
+    var layer = document.createElement('li');
+    layer.className = 'route';
+    layer.setAttribute('role', 'presentation');
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = '<svg class="route__track" focusable="false"><path/></svg><div class="route__window"><svg class="route__line" focusable="false"><path/><g></g></svg></div><span class="route__box"><i></i></span>';
+    chain.appendChild(layer);
+    var svgs = layer.querySelectorAll('svg'), paths = layer.querySelectorAll('path'), dots = layer.querySelector('g');
+    var win = layer.querySelector('.route__window'), line = layer.querySelector('.route__line'), box = layer.querySelector('.route__box');
+    var table = [], H = 1;
+    function build() {
+      var W = chain.clientWidth; H = chain.offsetHeight;
+      var narrow = W < 760;
+      var pts = stops.map(function (s, i) { return [narrow ? 15 : W * (i % 2 ? 0.2 : 0.8), s.offsetTop + s.offsetHeight / 2]; });
+      var d = 'M' + pts[0][0] + ' 0 L' + pts[0][0] + ' ' + pts[0][1];
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i], m = (a[1] + b[1]) / 2;
+        d += ' C' + a[0] + ' ' + m + ' ' + b[0] + ' ' + m + ' ' + b[0] + ' ' + b[1];
+      }
+      d += ' L' + pts[pts.length - 1][0] + ' ' + H;
+      Array.prototype.forEach.call(svgs, function (s) { s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.setAttribute('width', W); s.setAttribute('height', H); });
+      Array.prototype.forEach.call(paths, function (p) { p.setAttribute('d', d); });
+      dots.textContent = '';
+      pts.forEach(function (p) { var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', narrow ? 4 : 7); dots.appendChild(c); });
+      // Height → place and heading along the line, worked out once
+      table = [];
+      var len = paths[0].getTotalLength(), n = 420, prev = paths[0].getPointAtLength(0);
+      for (var k = 0; k <= n; k++) {
+        var q = paths[0].getPointAtLength(len * k / n);
+        table.push([q.y, q.x, k ? Math.atan2(q.y - prev.y, q.x - prev.x) : Math.PI / 2]);
+        prev = q;
+      }
+      requestScrollFrame();
+    }
+    function at(y) {
+      var lo = 0, hi = table.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (table[mid][0] < y) lo = mid; else hi = mid; }
+      var a = table[lo], b = table[hi], t = clamp((y - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1);
+      return [lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+    }
+    build();
+    if ('ResizeObserver' in window) new ResizeObserver(function () { if (Math.abs(chain.offsetHeight - H) > 1 || Number(svgs[0].getAttribute('width')) !== chain.clientWidth) build(); }).observe(chain);
+    var reached = -1;
+    onScroll(function (vh) {
+      var r = chain.getBoundingClientRect();
+      if (!table.length || r.bottom < -vh * 0.5 || r.top > vh * 1.5) return null;
+      var y = reducedMotion() ? H : clamp(vh * 0.62 - r.top, 0, H), p = at(y);
+      var n = stops.filter(function (s) { return s.offsetTop + s.offsetHeight / 2 <= y + 1; }).length;
+      return function () {
+        win.style.transform = 'translate3d(0,' + (y - H).toFixed(1) + 'px,0)';
+        line.style.transform = 'translate3d(0,' + (H - y).toFixed(1) + 'px,0)';
+        box.style.transform = 'translate3d(' + p[0].toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + p[1].toFixed(3) + 'rad)';
+        if (n !== reached) { reached = n; stops.forEach(function (s, i) { s.classList.toggle('is-served', i < n); }); }
+      };
+    });
+  }
+
+  /* ---------- Strategy: the four themes stack like cards; each one settles back as the next covers it ---------- */
+  function initStack() {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.themes > .theme'));
+    if (cards.length < 2) return;
+    onScroll(function (vh) {
+      var tops = cards.map(function (c) { return c.getBoundingClientRect().top; });
+      if (tops[0] > vh || tops[cards.length - 1] < -vh) return null;
+      var flat = reducedMotion() || window.getComputedStyle(cards[0]).position !== 'sticky';
+      return function () {
+        cards.forEach(function (c, i) {
+          var over = flat || i === cards.length - 1 ? 0 : smoothstep(vh, tops[i] + 20, tops[i + 1]);
+          c.style.scale = over ? (1 - over * 0.05).toFixed(4) : '';
+        });
+      };
     });
   }
 
@@ -4399,6 +4585,9 @@
   safely('flow', initFlow);
   safely('marquee speed', initMarqueeSpeed);
   safely('panels', initPanels);
+  safely('route', initRoute);
+  safely('stack', initStack);
   safely('chrome tone', initChromeTone);
   safely('giant name', initGiantName);
+  if (document.readyState === 'complete') buildAhead(); else window.addEventListener('load', buildAhead);
 })();

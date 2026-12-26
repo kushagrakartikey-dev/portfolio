@@ -165,3 +165,10 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
 - Projects sit on a dark panel (`[data-panel]`, `--t-panel`) that opens from an inset card to full width; the header and rail take dark tokens over dark panels (`head-on-dark`, `rail-on-dark`).
 - Section headings run up to 6.5rem; the name closes the page at full width (`.footer__giant`).
 - Glass tiles need the opaque `--t-solid` layer, or the rim gradient shows through the face as grey.
+
+## One idea per screen (December 2026, second pass)
+
+- **Paint**: four solid colours shared by the containers, strategy cards, lead metrics, certificates and Contact: `--paint-blue #0A55E0`, `--paint-white #DDE1E8`, `--paint-steel #525B69`, `--paint-graphite #1B1F27`.
+- **Container markings** (`buildFlow`, `RESULTS` and `FIELDS`): the nine front boxes of the finished stack carry results from the roles, each with its source; other faces carry a discipline and its value-chain stage. Any figure changed on the page must be changed here too.
+- **Results**: one wall-size reading per row. **About**: `initRoute` draws a freight route past the five stages; the drawn part is revealed with two transforms, never by repainting. **Strategy**: sticky cards that stack (`initStack`). **Industries, Education**: manifest rows. **Certificates**: a wall of nine containers. **Contact**: a full blue screen (`data-panel="self"`).
+- **Smoothness**: the wheel ease writes fractional positions and runs every scroll effect in the same frame (`syncScrollFrame`). Scenes compile before their first frame and are built ahead while the page is idle (`buildAhead`). Write transforms or clip-path on one element; never a custom property on a section.
