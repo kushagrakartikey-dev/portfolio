@@ -26,7 +26,7 @@
 - Keep the source's attribution: say **"projected"** for the DSO change and the USD 33K, and **"modelled"** for the 3.78 → 4.04 sigma result. The 33K is a release of cash, not a recurring annual saving.
 - Spell out **Days Sales Outstanding (DSO)** on first use; also EUDR (EU Deforestation Regulation) and HREDD (human rights and environmental due diligence).
 - Project cards must say the projects run on **synthetic data** (each repo's README says so).
-- No fake testimonials, ratings, endorsements or structured data, and no logos besides the three employer logos above. No placeholders in the published site.
+- No fake testimonials, ratings, endorsements or structured data (the Person structured data in `index.html` holds only facts the site already shows), and no logos besides the three employer logos above. No placeholders in the published site.
 
 ## Contact (verified from the resume)
 

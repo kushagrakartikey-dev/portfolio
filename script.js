@@ -182,6 +182,7 @@
         links.forEach(function (l) { l.removeAttribute('aria-current'); });
         var hit = map[entry.target.id];
         if (hit) hit.links.forEach(function (l) { l.setAttribute('aria-current', 'true'); });
+        setSectionLabel(hit ? hit.links[0].textContent.trim() : '');
       });
     }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
 
@@ -193,9 +194,294 @@
       new IntersectionObserver(function (entries) {
         if (entries[0].isIntersecting && entries[0].intersectionRatio > 0.5) {
           links.forEach(function (l) { l.removeAttribute('aria-current'); });
+          setSectionLabel('');
         }
       }, { threshold: [0.5] }).observe(hero);
     }
+  }
+
+  /* ---------- Liquid glass: real refraction on the floating chrome (Chromium) ----------
+     Each lens gets its own SVG filter. A displacement map, drawn to the element's exact size, is
+     neutral across the flat middle; within a bevel of the rim each pixel holds the outward normal, so
+     the page behind bends at the edge the way it does through a thick pane. The filter runs inside
+     backdrop-filter, ahead of a light blur. Safari and Firefox do not run SVG backdrop filters, so they
+     keep the plain frosted glass from the stylesheet. Reduced transparency turns the lens off. */
+  var lenses = [];
+  function lensSupported() {
+    var ua = navigator.userAgentData;
+    var chromium = !!(ua && ua.brands && ua.brands.some(function (b) { return /Chromium/.test(b.brand); }));
+    var reducedTransparency = window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+    return chromium && !reducedTransparency && window.CSS && CSS.supports('backdrop-filter', 'url(#a) blur(1px)');
+  }
+  function lensMap(w, h, r, bevel, step) {
+    var W = Math.max(2, Math.round(w / step)), H = Math.max(2, Math.round(h / step));
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var img = ctx.createImageData(W, H), d = img.data;
+    var rr = Math.min(r, w / 2, h / 2);
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        var px = (x + 0.5) * step - w / 2, py = (y + 0.5) * step - h / 2;
+        var qx = Math.abs(px) - (w / 2 - rr), qy = Math.abs(py) - (h / 2 - rr);
+        var ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        var inside = -(Math.min(Math.max(qx, qy), 0) + Math.sqrt(ox * ox + oy * oy) - rr);
+        var nx = 0, ny = 0, m = 0;
+        if (inside < bevel) {
+          if (qx > 0 && qy > 0) { var l = Math.sqrt(ox * ox + oy * oy) || 1; nx = ox / l; ny = oy / l; }
+          else if (qx > qy) nx = 1; else ny = 1;
+          if (px < 0) nx = -nx;
+          if (py < 0) ny = -ny;
+          var t = 1 - clamp(inside, 0, bevel) / bevel;
+          m = t * t * (3 - 2 * t);
+        }
+        var i = (y * W + x) * 4;
+        d[i] = 128 + nx * m * 127; d[i + 1] = 128 + ny * m * 127; d[i + 2] = 128; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+  function addLens(el, opts) {
+    if (!el || !lensSupported()) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    var defs = document.getElementById('lens-defs');
+    if (!defs) {
+      var svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      svg.style.position = 'absolute';
+      defs = document.createElementNS(NS, 'defs'); defs.id = 'lens-defs';
+      svg.appendChild(defs); document.body.appendChild(svg);
+    }
+    var id = 'lens-' + lenses.length;
+    var filter = document.createElementNS(NS, 'filter');
+    filter.id = id;
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    var image = document.createElementNS(NS, 'feImage');
+    image.setAttribute('x', '0'); image.setAttribute('y', '0');
+    image.setAttribute('preserveAspectRatio', 'none'); image.setAttribute('result', 'map');
+    var disp = document.createElementNS(NS, 'feDisplacementMap');
+    disp.setAttribute('in', 'SourceGraphic'); disp.setAttribute('in2', 'map');
+    disp.setAttribute('scale', String(opts.scale)); disp.setAttribute('xChannelSelector', 'R'); disp.setAttribute('yChannelSelector', 'G');
+    filter.appendChild(image); filter.appendChild(disp); defs.appendChild(filter);
+    var lens = { el: el, w: 0, h: 0, timer: 0 };
+    function draw() {
+      lens.timer = 0;
+      var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+      if (!w || !h || (w === lens.w && h === lens.h)) return;
+      lens.w = w; lens.h = h;
+      var radius = parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 0;
+      var bevel = Math.min(opts.bevel, h * 0.5, w * 0.5);
+      image.setAttribute('width', String(w)); image.setAttribute('height', String(h));
+      image.setAttribute('href', lensMap(w, h, radius, bevel, w * h > 120000 ? 2 : 1));
+      var value = 'url(#' + id + ') blur(' + opts.blur + 'px) saturate(' + (opts.saturate || 180) + '%)';
+      el.style.webkitBackdropFilter = value;
+      el.style.backdropFilter = value;
+      el.classList.add('is-lens');
+    }
+    // A size change (the rail opening, a resize) redraws the map, at most every 120ms and once at the end
+    function schedule() { if (!lens.timer) lens.timer = window.setTimeout(draw, 120); }
+    if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(el);
+    else window.addEventListener('resize', schedule);
+    el.addEventListener('transitionend', function () { window.clearTimeout(lens.timer); draw(); });
+    lenses.push(lens);
+    draw();
+  }
+
+  /* The light on the glass: the rim brightens on the side facing the pointer and a soft glint rides
+     the top edge under it, eased so it glides rather than jumps. Fine pointers only, full motion only. */
+  function initGlassLight() {
+    var panes = Array.prototype.slice.call(document.querySelectorAll('.site-header .nav, .rail__inner'));
+    if (!panes.length || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var states = panes.map(function (el) { return { el: el, box: null, a: 150, ta: 150, g: 50, tg: 50 }; });
+    var px = -1, py = -1, raf = 0;
+    function boxes() { states.forEach(function (s) { s.box = s.el.getBoundingClientRect(); }); }
+    function frame() {
+      raf = 0;
+      var moving = false;
+      states.forEach(function (s) {
+        if (!s.box) s.box = s.el.getBoundingClientRect();
+        var b = s.box, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+        var vx = cx - px, vy = cy - py;
+        s.ta = Math.atan2(vx, -vy) * 180 / Math.PI;
+        var vertical = b.height > b.width;
+        s.tg = clamp(vertical ? (py - b.top) / b.height * 100 : (px - b.left) / b.width * 100, -10, 110);
+        var da = ((s.ta - s.a + 540) % 360) - 180;
+        s.a += da * 0.18; s.g += (s.tg - s.g) * 0.18;
+        if (Math.abs(da) > 0.3 || Math.abs(s.tg - s.g) > 0.3) moving = true;
+        s.el.style.setProperty('--la', s.a.toFixed(1) + 'deg');
+        s.el.style.setProperty('--gx', s.g.toFixed(1) + '%');
+      });
+      if (moving && !reducedMotion()) raf = window.requestAnimationFrame(frame);
+    }
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || reducedMotion()) return;
+      px = e.clientX; py = e.clientY;
+      if (!raf) raf = window.requestAnimationFrame(frame);
+    }, { passive: true });
+    window.addEventListener('resize', boxes);
+    window.addEventListener('scroll', function () { states.forEach(function (s) { s.box = null; }); }, { passive: true });
+  }
+
+  function initLiquidGlass() {
+    addLens(document.querySelector('.site-header .nav'), { bevel: 18, scale: 28, blur: 3, saturate: 195 });
+    addLens(document.querySelector('.rail__inner'), { bevel: 16, scale: 24, blur: 3, saturate: 195 });
+    addLens(document.querySelector('.motion-note'), { bevel: 18, scale: 26, blur: 6 });
+    initGlassLight();
+  }
+
+  /* ---------- Quick menu: Cmd/Ctrl + K opens a filterable list of the sections and the common actions.
+     Arrow keys move, Enter opens, Esc closes (the dialog's own behaviour); focus returns to where it was. ---------- */
+  function initPalette() {
+    var dialog = document.querySelector('[data-palette]');
+    var input = dialog && dialog.querySelector('[data-palette-input]');
+    var list = dialog && dialog.querySelector('[data-palette-list]');
+    var status = dialog && dialog.querySelector('[data-palette-status]');
+    if (!dialog || !input || !list || typeof dialog.showModal !== 'function') return;
+    var trigger = document.querySelector('[data-palette-open]');
+    var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    var items = [], shown = [], active = 0, opener = null;
+
+    function linkHref(sel) { var a = document.querySelector(sel); return a ? a.getAttribute('href') : null; }
+    Array.prototype.forEach.call(document.querySelectorAll('.rail__link'), function (a) {
+      var use = a.querySelector('use');
+      items.push({ label: a.textContent.trim(), hint: 'Section', icon: use ? use.getAttribute('href') : '#i-arrow',
+        run: function () { goTo(a.getAttribute('href')); } });
+    });
+    var email = 'kushagrakartikey29@gmail.com';
+    var booking = document.querySelector('[data-booking]');
+    var external = [
+      ['Schedule a Google Meet', booking && booking.getAttribute('href'), '#i-video'],
+      ['LinkedIn', linkHref('.contact-link[href*="linkedin.com"]'), '#i-external'],
+      ['GitHub', linkHref('.contact-link[href*="github.com"]'), '#i-github'],
+      ['WhatsApp', linkHref('.contact-link[href*="wa.me"]'), '#i-external']
+    ];
+    items.push({ label: 'Copy email address', hint: email, icon: '#i-copy', run: copyEmail, keep: true });
+    items.push({ label: 'Email Kushagra', hint: 'Opens your mail app', icon: '#i-mail', run: function () { window.location.href = 'mailto:' + email + '?subject=Portfolio%20enquiry'; } });
+    external.forEach(function (e) {
+      if (!e[1]) return;
+      var mail = e[1].indexOf('mailto:') === 0;
+      items.push({ label: e[0], hint: mail ? 'Opens your mail app' : 'Opens in a new tab', icon: e[2],
+        run: function () { if (mail) window.location.href = e[1]; else window.open(e[1], '_blank', 'noopener,noreferrer'); } });
+    });
+    items.push({ label: 'Read the DHL case study', hint: 'Ugandan coffee exports', icon: '#i-doc', run: function () { window.location.href = 'work/dhl/'; } });
+    items.push({ label: 'Switch light or dark theme', hint: 'Theme', icon: '#i-contrast', run: function () { var t = document.querySelector('[data-theme-toggle]'); if (t) t.click(); } });
+    items.push({ label: 'Turn animations on or off', hint: 'Motion', icon: '#i-motion', run: function () { var m = document.querySelector('[data-motion-toggle]'); if (m) m.click(); } });
+
+    function goTo(hash) {
+      var el = document.querySelector(hash);
+      if (!el) return;
+      el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      if (history.replaceState) history.replaceState(null, '', hash);
+    }
+    function copyEmail() {
+      function done(ok) {
+        status.textContent = ok ? 'Email address copied' : 'Could not copy: ' + email;
+        window.setTimeout(close, ok ? 700 : 2200);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    }
+    function render() {
+      var q = input.value.trim().toLowerCase();
+      shown = items.filter(function (it) { return !q || (it.label + ' ' + it.hint).toLowerCase().indexOf(q) !== -1; });
+      // Labels that start with what was typed come first
+      if (q) shown.sort(function (a, b) {
+        return (b.label.toLowerCase().indexOf(q) === 0) - (a.label.toLowerCase().indexOf(q) === 0);
+      });
+      active = shown.length ? Math.min(active, shown.length - 1) : -1;
+      list.textContent = '';
+      shown.forEach(function (it, i) {
+        var li = document.createElement('li');
+        li.id = 'palette-opt-' + i;
+        li.className = 'palette__item';
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(i === active));
+        li.innerHTML = '<svg class="icon" aria-hidden="true"><use href="' + it.icon + '"/></svg><span class="palette__label"></span><span class="palette__meta"></span>';
+        li.querySelector('.palette__label').textContent = it.label;
+        li.querySelector('.palette__meta').textContent = it.hint;
+        li.addEventListener('pointermove', function () { if (active !== i) { active = i; mark(); } });
+        li.addEventListener('click', function () { activate(i); });
+        list.appendChild(li);
+      });
+      if (!shown.length) {
+        var none = document.createElement('li');
+        none.className = 'palette__empty';
+        none.textContent = 'Nothing matches "' + input.value.trim() + '"';
+        list.appendChild(none);
+      }
+      mark();
+    }
+    function mark() {
+      Array.prototype.forEach.call(list.children, function (li, i) { if (li.getAttribute('role') === 'option') li.setAttribute('aria-selected', String(i === active)); });
+      if (active >= 0) {
+        input.setAttribute('aria-activedescendant', 'palette-opt-' + active);
+        var el = list.children[active];
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      } else input.removeAttribute('aria-activedescendant');
+    }
+    function activate(i) {
+      var it = shown[i];
+      if (!it) return;
+      if (it.keep) { it.run(); return; }
+      close();
+      // Let the dialog close (and focus return) before the page moves
+      window.setTimeout(it.run, 0);
+    }
+    function open() {
+      if (dialog.open) return;
+      opener = document.activeElement;
+      input.value = ''; status.textContent = ''; active = 0;
+      render();
+      dialog.showModal();
+      input.focus();
+    }
+    function close() {
+      if (!dialog.open) return;
+      dialog.close();
+    }
+    dialog.addEventListener('close', function () { if (opener && opener.focus) opener.focus({ preventScroll: true }); });
+    // A click on the dimmed backdrop (outside the box) closes it
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
+    input.addEventListener('input', function () { active = 0; render(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!shown.length) return;
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
+        mark();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        activate(active);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        if (dialog.open) close(); else open();
+      }
+    });
+    if (trigger) {
+      var kbd = trigger.querySelector('[data-palette-kbd]');
+      if (kbd) kbd.textContent = mac ? '\u2318K' : 'Ctrl K';
+      trigger.hidden = false;
+      trigger.addEventListener('click', open);
+    }
+    addLens(dialog.querySelector('.palette__box'), { bevel: 20, scale: 26, blur: 14, saturate: 180 });
+  }
+
+  /* On phones and tablets the header names the section on screen, under the name, since the side rail
+     is hidden there. Screen readers already hear the current link in the menu, so this is visual only. */
+  function setSectionLabel(text) {
+    var el = document.querySelector('[data-section-label]');
+    if (!el || el.textContent === text) return;
+    el.classList.add('is-changing');
+    window.setTimeout(function () {
+      el.textContent = text;
+      el.classList.toggle('is-empty', !text);
+      el.classList.remove('is-changing');
+    }, 140);
   }
 
   /* ---------- Section rail (wide screens): the glass marker rides the dashed route as the page scrolls.
@@ -262,9 +548,14 @@
       items.forEach(function (it, i) { it.li.classList.toggle("is-passed", m.passed !== undefined && i < m.passed); });
     }
 
+    var measuredAt = 0;
+    window.addEventListener('resize', function () { measuredAt = 0; });
     onScroll(function () {
       if (!wide.matches || dragging) return null;
-      measure();
+      // Section positions only move when something above them changes size, so read them a few
+      // times a second rather than every frame
+      var now = performance.now();
+      if (!stops.length || now - measuredAt > 400) { measure(); measuredAt = now; }
       var m = toMarker(window.scrollY);
       return function () { paint(m); };
     });
@@ -721,10 +1012,15 @@
     }
 
     function measure() {
+      gallery.style.marginTop = '';
       setOn(query.matches && !reducedMotion());
       // The pinned view must hold a whole card and the steps beneath it; if it cannot, keep the list
-      if (on && track.offsetHeight + progress.offsetHeight + (parseFloat(window.getComputedStyle(pin).rowGap) || 0) > pin.clientHeight) setOn(false);
+      var content = track.offsetHeight + progress.offsetHeight + (parseFloat(window.getComputedStyle(pin).rowGap) || 0);
+      if (on && content > pin.clientHeight) setOn(false);
       if (!on) return;
+      // The pinned view centres the card in the screen; pull the gallery up by the empty band above
+      // the card, so the first card follows the section intro at the usual spacing instead of after a gap
+      gallery.style.marginTop = -Math.round(Math.max(0, pin.clientHeight - content) / 2) + 'px';
       vw = pin.clientWidth;
       travel = Math.max(0, track.scrollWidth - vw);
       pinTop = parseFloat(window.getComputedStyle(pin).top) || 0;
@@ -1397,6 +1693,87 @@
     return (m(16) << 16) | (m(8) << 8) | m(0);
   }
 
+  /* ---------- 3D scenes in the light theme ----------
+     The stage scenes were drawn for a dark screen. In the light theme each material is re-toned once:
+     the dark navy bodies, pads and grid lines become cool light greys, and the bright accents (cyan,
+     blue, green, amber) deepen a little so they still read on a light panel. Face shaders keep their
+     top-lit, side-shaded look, re-derived from the new body colour. Each material remembers its
+     original colours, so switching back to dark restores them exactly. */
+  function themeIsLight() { return root.getAttribute('data-theme') === 'light'; }
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, h = 0, s = 0;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    function f(p, q, t) {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    }
+    if (!s) return [l, l, l];
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    return [f(p, q, h + 1 / 3), f(p, q, h), f(p, q, h - 1 / 3)];
+  }
+  // One sRGB colour (0–1 channels) re-toned for a light panel
+  function toneForLight(rgb) {
+    var hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]), h = hsl[0], s = hsl[1], l = hsl[2];
+    var chroma = Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]);
+    // Dark and greyish (the navy family) is structure; dark but colourful is a shaded accent
+    if (l < 0.36 && chroma < 0.3) return hslToRgb(h, s * 0.42, 0.74 + l * 0.4); // bodies, pads, grid lines
+    return hslToRgb(h, Math.min(1, s * 1.08), clamp(l * 0.8, 0.26, 0.56)); // accents
+  }
+  function mixRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function readColour(v) {
+    if (v && v.isColor) { var o = {}; v.getRGB(o, window.THREE.SRGBColorSpace); return [o.r, o.g, o.b]; }
+    return [v.x, v.y, v.z];
+  }
+  function writeColour(v, rgb) {
+    if (v && v.isColor) v.setRGB(rgb[0], rgb[1], rgb[2], window.THREE.SRGBColorSpace);
+    else v.set(rgb[0], rgb[1], rgb[2]);
+  }
+  function toneMaterial(mat, light) {
+    var THREE = window.THREE, ud = mat.userData;
+    if (!ud.base) {
+      ud.base = { color: mat.color ? readColour(mat.color) : null, blending: mat.blending, u: {} };
+      if (mat.uniforms) Object.keys(mat.uniforms).forEach(function (k) {
+        var v = mat.uniforms[k] && mat.uniforms[k].value;
+        if (v && (v.isColor || v.isVector3) && /^u(Color|Top|Lit|Shade)$/.test(k)) ud.base.u[k] = readColour(v);
+      });
+    }
+    var b = ud.base, u = mat.uniforms;
+    if (!light) {
+      if (b.color) writeColour(mat.color, b.color);
+      Object.keys(b.u).forEach(function (k) { writeColour(u[k].value, b.u[k]); });
+      if (mat.blending !== b.blending) { mat.blending = b.blending; mat.needsUpdate = true; }
+      return;
+    }
+    if (b.color) writeColour(mat.color, toneForLight(b.color));
+    if (b.u.uLit && b.u.uTop && b.u.uShade) {
+      var lit = toneForLight(b.u.uLit);
+      writeColour(u.uLit.value, lit);
+      writeColour(u.uTop.value, mixRgb(lit, [1, 1, 1], 0.32));
+      writeColour(u.uShade.value, mixRgb(lit, [0.33, 0.37, 0.45], 0.32));
+    }
+    if (b.u.uColor) writeColour(u.uColor.value, toneForLight(b.u.uColor));
+    if (mat.blending === THREE.AdditiveBlending) { mat.blending = THREE.NormalBlending; mat.needsUpdate = true; }
+  }
+  function toneScene(stage) {
+    var key = themeIsLight() ? 'light' : 'dark';
+    stage.scene.traverse(function (obj) {
+      var mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+      mats.forEach(function (m) {
+        if (m.userData.tone === key) return;
+        toneMaterial(m, key === 'light');
+        m.userData.tone = key;
+      });
+    });
+  }
+
   function createStage(host, fov) {
     var THREE = window.THREE;
     // Above 1.5x the pixels are too small for jagged edges to show, so the GPU skips multisampling there
@@ -1417,6 +1794,7 @@
       update: null,       // (dt) → advance the scene
       afterRender: null,  // → position HTML labels
       onResize: null,     // (width, height)
+      themable: true,     // re-toned for the light theme (the globe and the contact backdrop opt out)
       animating: function () { return true; }
     };
     var rafId = 0, last = 0, lost = false, frames = 0, slow = 0;
@@ -1447,6 +1825,8 @@
       var dt = last ? Math.min(0.05, (time - last) / 1000) : 1 / 60;
       last = time;
       if (stage.update) stage.update(dt);
+      // Materials added after the first frame are toned too: each is visited once per theme
+      if (stage.themable) toneScene(stage);
       renderer.render(stage.scene, stage.camera);
       if (stage.afterRender) stage.afterRender();
       if (stage.animating() && stage.onScreen && !document.hidden) rafId = window.requestAnimationFrame(frame);
@@ -1478,6 +1858,7 @@
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) stage.requestRender(); });
     window.addEventListener('motionchange', stage.requestRender);
+    window.addEventListener('themechange', stage.requestRender);
     if ('ResizeObserver' in window) new ResizeObserver(stage.resize).observe(host);
     else window.addEventListener('resize', stage.resize);
 
@@ -1755,6 +2136,7 @@
     var rand = seeded(1729);
 
     var stage = createStage(host, 32);
+    stage.themable = false; // the globe is its own lit object and reads on either theme
     var scene = stage.scene, camera = stage.camera;
     camera.position.set(0, 0, baseZ);
 
@@ -3453,6 +3835,7 @@
   function buildSignal(host) {
     var THREE = window.THREE;
     var stage = createStage(host, 30);
+    stage.themable = false; // already a faint backdrop drawn for both themes
     var scene = stage.scene, camera = stage.camera;
     camera.position.set(0, 0, 5.2);
 
@@ -3531,6 +3914,8 @@
   safely('menu', initMenu);
   safely('scroll spy', initScrollSpy);
   safely('rail', initRail);
+  safely('liquid glass', initLiquidGlass);
+  safely('quick menu', initPalette);
   safely('split text', initSplitText);
   safely('reveal', initReveal);
   safely('counters', initCounters);

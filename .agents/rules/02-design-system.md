@@ -58,8 +58,8 @@ Owner's decisions (October 2026):
 ## Sections in order (ids fixed)
 
 1. **Header:**
-   - liquid glass (`.site-header, .glass`: blur 18px, saturate 170%, a top rim; near-opaque without `backdrop-filter` or under `prefers-reduced-transparency`);
-   - logo mark and name, eight links, the **Animations switch** and the theme switch (no resume download anywhere on the site);
+   - liquid glass: on Chromium the nav, the section rail, the quick menu and the motion card refract the page at their rim (an SVG displacement lens inside `backdrop-filter`, built in `addLens`), with a light blur; other browsers get plain frosted glass; `prefers-reduced-transparency` makes them solid. The rim light and a glint follow the pointer. Live blur is used only on that fixed chrome: tiles and panels keep the glass tint, sheen and rim without `backdrop-filter`, so scrolling stays at 60 fps;
+   - logo mark and name (below 1200px the current section shows under the name), eight links, a **Quick menu** button (Cmd/Ctrl + K), the **Animations switch** and the theme switch (no resume download anywhere on the site);
    - no progress line;
    - a Menu button below 1200px.
 2. **Hero:**
