@@ -59,7 +59,7 @@ Owner's decisions (October 2026):
 
 1. **Header:**
    - liquid glass (`.site-header, .glass`: blur 18px, saturate 170%, a top rim; near-opaque without `backdrop-filter` or under `prefers-reduced-transparency`);
-   - logo mark and name, eight links, the **Animations switch** and the theme switch (no resume button in the nav or hero; the resume is linked from Contact and the footer);
+   - logo mark and name, eight links, the **Animations switch** and the theme switch (no resume download anywhere on the site);
    - no progress line;
    - a Menu button below 1200px.
 2. **Hero:**
@@ -97,7 +97,7 @@ Owner's decisions (October 2026):
    - Each tile is a row: icon, name, and the evidence behind it (rule 01).
    - Wide screens: four columns that share rows (subgrid). Two columns below 1200px, one below 600px.
 9. **Education & credentials:** degree cards, leadership and publication cards, nine certificate tiles.
-10. **Contact:** a glowing panel holding the h2, one line, the email with "Copy email", and six tiles (Resume in the gradient).
+10. **Contact:** a glowing panel holding the h2, one line, the email with "Copy email", and five tiles: Email first across the full width (the solid tile), then LinkedIn, WhatsApp, Phone and GitHub two by two. No resume tile.
 11. **Footer:** "Plan → Source → Make → Deliver → Enable" in Sora 700 (cyan arrows that never start a line; one line from 1280px); a sitemap (wordmark and role, Sections, Connect); the trademark line and "Back to top".
 
 ## Motion

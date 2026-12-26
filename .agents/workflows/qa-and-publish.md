@@ -56,7 +56,7 @@ On the published URL:
 
 1. Repeat the desktop (1440) and mobile (390) checks.
 2. Click every external link once.
-3. Download the resume.
+3. Check that no page offers a resume download.
 4. Confirm the globe, the roadmap model and the container yard load, and that the three company logos show inside their tiles.
 5. On a device that asks for reduced motion, confirm the page starts gentle and the Animations switch turns full motion on.
 

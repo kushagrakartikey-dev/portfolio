@@ -21,7 +21,7 @@ kushagra-kartikey-portfolio-3d/
 ├── README.md                  This file
 └── assets/
     ├── documents/
-    │   └── resume.pdf         The file behind the Resume links in Contact and the footer
+    │   └── resume.pdf         The resume PDF, not linked from the site
     ├── images/                Project dashboard screenshots (WebP, 640 and 1200 px wide)
     ├── logos/                 Official DHL, Decathlon and BWF logos (SVG), shown beside those roles
     ├── icons/
@@ -102,7 +102,7 @@ Common updates:
 | To change | Edit |
 | --- | --- |
 | Any text, role, metric or link | `index.html` (each section starts with a comment such as `============ EXPERIENCE ============`) |
-| The resume | Replace `assets/documents/resume.pdf` with a file of the same name |
+| The resume | Replace `assets/documents/resume.pdf` with a file of the same name (the site does not link to it) |
 | Colours, fonts, spacing | The tokens at the top of `styles.css` (section 2) |
 | Places and lanes on the globe | `PLACES` and `ARCS` near the globe code in `script.js` |
 | A result in Experience | Its tile in `index.html`: the figure, its `data-count-to` value, and the graphic's class (for example `gauge--95` or `bar--r30`, defined near `.gauge` and `.bar` in `styles.css`) |
@@ -152,7 +152,6 @@ Around the scenes, the page itself moves in depth:
 | 404 "There isn't a GitHub Pages site here" | Pages is not enabled, or still deploying. Repeat step 4 and wait two minutes. Check `index.html` is at the repository root, not inside a subfolder. |
 | The page shows the README instead of the website | You opened the repository address (`github.com/...`). Use the Pages address (`...github.io/...`). |
 | Page loads with no styling | `styles.css` is missing or renamed. Check it sits next to `index.html` with exactly that name. |
-| Resume button gives a 404 | `assets/documents/resume.pdf` is missing or named differently (names are case-sensitive). |
 | Images or a 3D scene missing | The `assets` folder was not uploaded in full. Re-upload it. |
 | Animations look reduced on a computer or iPad | The device asks for reduced motion, so the site starts gentle. Switch **Animations** on in the header (or in the Menu on smaller screens). |
 | Old version still showing | Hard refresh, or wait for the Actions run to finish. |
