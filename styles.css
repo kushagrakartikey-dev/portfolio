@@ -3078,6 +3078,7 @@ html[data-theme="light"] {
   --t-blur: blur(24px) saturate(185%);
   --t-menu: rgba(248, 249, 251, 0.985);
   --t-glint: rgba(255, 255, 255, 0.95);
+  --t-solid: #F6F7F9;
   --t-edge: rgba(11, 12, 14, 0.08);
   --t-edge-strong: rgba(11, 12, 14, 0.16);
   --t-shadow: 0 1px 2px rgba(11, 12, 14, 0.04), 0 14px 34px -16px rgba(11, 12, 14, 0.16);
@@ -3093,7 +3094,10 @@ html[data-theme="light"] {
   --t-glow-c: rgba(196, 205, 222, 0.85);
   --t-glow-d: rgba(0, 96, 204, 0.16);
 }
-html[data-theme="dark"] {
+html[data-theme="dark"],
+html[data-theme="light"] .projects-section,
+html[data-theme="light"].head-on-dark .site-header,
+html[data-theme="light"].rail-on-dark .rail {
   color-scheme: dark;
   --t-bg: #07080A;
   --t-bg-deep: #000000;
@@ -3113,6 +3117,7 @@ html[data-theme="dark"] {
   --t-blur: blur(26px) saturate(170%);
   --t-menu: rgba(17, 18, 21, 0.985);
   --t-glint: rgba(255, 255, 255, 0.16);
+  --t-solid: #0E1014;
   --t-edge: rgba(255, 255, 255, 0.09);
   --t-edge-strong: rgba(255, 255, 255, 0.18);
   --t-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 46px -24px rgba(0, 0, 0, 0.85);
@@ -3196,6 +3201,7 @@ html[data-theme] .gallery.is-active .project__card {
   background:
     linear-gradient(180deg, var(--t-sheen) 0%, transparent 38%) padding-box,
     linear-gradient(180deg, var(--t-glass-hi) 0%, var(--t-glass) 72%) padding-box,
+    linear-gradient(var(--t-solid), var(--t-solid)) padding-box, /* keeps the rim light on the rim, off the face */
     linear-gradient(150deg, var(--t-rim) 0%, var(--t-rim-soft) 24%, var(--t-edge) 55%, var(--t-edge-strong) 100%) border-box;
   border: 1px solid transparent;
   box-shadow: inset 0 1px 0 var(--t-rim-soft), inset 0 -1px 0 var(--t-rim-low), inset 0 0 24px var(--t-inner-glow), var(--t-shadow);
@@ -3524,7 +3530,7 @@ html[data-theme] .case-next {
 html[data-theme] .case-next__copy { color: var(--t-text-muted); }
 
 /* Motion note */
-html[data-theme] .motion-note { background: var(--t-glass-strong); border-color: var(--t-edge); box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg); }
+html[data-theme] .motion-note { background: var(--t-menu); border-color: var(--t-edge); box-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow-lg); }
 
 /* Theme switch cross-fade (where the browser can) */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; }
@@ -3897,6 +3903,135 @@ html[data-theme] .site-header .nav { view-transition-name: site-nav; }
 [data-motion="reduced"]::view-transition-group(*),
 [data-motion="reduced"]::view-transition-old(*),
 [data-motion="reduced"]::view-transition-new(*) { animation-duration: 0s !important; }
+
+/* ==========================================================================
+   23. Stage scale: the container stage, bigger type, opening panels, closing name
+   ========================================================================== */
+/* ---------- Flow: the pinned container stage ---------- */
+.flow { position: relative; height: 460vh; height: 460svh; }
+.flow__pin { position: sticky; top: 0; height: 100vh; height: 100svh; }
+.flow__stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  clip-path: inset(20px clamp(14px, 5vw, 72px) round 36px);
+  color: #F4F6F9;
+  background:
+    radial-gradient(60% 55% at 50% 42%, #2A303B 0%, transparent 72%),
+    linear-gradient(180deg, #14171D 0%, #0C0E12 100%);
+}
+html[data-theme="dark"] .flow__stage {
+  background:
+    radial-gradient(62% 58% at 50% 40%, #39414F 0%, transparent 74%),
+    linear-gradient(180deg, #1D222B 0%, #11141A 100%);
+}
+.flow__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; }
+.flow__canvas.is-ready { opacity: 1; }
+.flow__canvas canvas { display: block; width: 100% !important; height: 100% !important; }
+.flow__canvas.is-unavailable { display: none; }
+.flow__type { position: absolute; inset: 0; }
+.flow__beat {
+  position: absolute;
+  inset: calc(var(--nav-h) + clamp(1rem, 4vh, 3rem)) clamp(1.25rem, 6.5vw, 7rem) clamp(2.5rem, 6vh, 4.5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.25rem, min(11.2vw, 21vh), 13rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+.flow__line { display: block; overflow: hidden; overflow: clip; padding: 0.06em 0.08em 0.16em 0; margin-bottom: -0.1em; white-space: nowrap; }
+.flow__line + .flow__line { text-align: right; }
+.flow__line > span { display: inline-block; will-change: transform; }
+.flow__beat + .flow__beat .flow__line > span { transform: translate3d(0, 112%, 0); }
+.flow__hint {
+  position: absolute;
+  left: clamp(1.25rem, 6.5vw, 7rem);
+  bottom: clamp(2.5rem, 6vh, 4.5rem);
+  margin: 0;
+  max-width: 15rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: rgba(244, 246, 249, 0.72);
+}
+@media (hover: none), (max-width: 767.98px) { .flow__hint { display: none; } }
+@media (min-width: 1200px) and (max-width: 1479.98px) {
+  body.has-rail .flow { margin-left: -76px; }
+}
+@media (min-width: 1200px) {
+  .flow__beat, .flow__hint { left: max(7.5rem, 6.5vw); }
+}
+@media (max-width: 767.98px) {
+  .flow { height: 380vh; height: 380svh; }
+  .flow__beat { font-size: clamp(2.75rem, 14.6vw, 6rem); }
+}
+/* Calm version: no pin, no scrub. The finished stack, with the three lines as a short statement above it */
+html[data-motion="reduced"] .flow { height: auto; padding-block: 1rem; }
+html[data-motion="reduced"] .flow__pin { position: relative; height: auto; }
+html[data-motion="reduced"] .flow__stage { display: grid; height: auto; padding: clamp(2rem, 5vw, 4rem) 0 0; }
+html[data-motion="reduced"] .flow__type { position: relative; padding-inline: clamp(2.5rem, 10vw, 9rem); }
+html[data-motion="reduced"] .flow__beat { position: static; display: block; font-size: clamp(1.75rem, 4.4vw, 3.5rem); line-height: 1.1; letter-spacing: -0.045em; }
+html[data-motion="reduced"] .flow__line { display: inline; white-space: normal; padding: 0; }
+html[data-motion="reduced"] .flow__line > span { display: inline; transform: none !important; }
+html[data-motion="reduced"] .flow__canvas { position: relative; height: min(60vh, 34rem); }
+html[data-motion="reduced"] .flow__hint { display: none; }
+.no-js .flow { height: auto; }
+.no-js .flow__pin { position: relative; height: auto; }
+.no-js .flow__stage { height: auto; padding-block: 4rem; }
+.no-js .flow__type { position: relative; padding-inline: 10vw; }
+.no-js .flow__beat { position: static; display: block; font-size: 2.5rem; }
+.no-js .flow__line > span { transform: none !important; }
+.no-js .flow__hint { display: none; }
+
+html[data-theme].rail-on-dark .rail { --t-glass-strong: rgba(20, 22, 27, 0.74); }
+
+.results { padding-top: clamp(3rem, 2rem + 4vw, 6rem); padding-bottom: 0; }
+.results::before { content: none; }
+.results .ledger { margin-top: 0; }
+
+/* ---------- Bigger headings: the page is read in large type first ---------- */
+:root { --fs-h2: clamp(2.75rem, 1.15rem + 5.6vw, 6.5rem); }
+.section-title { letter-spacing: -0.055em; line-height: 0.98; }
+
+/* ---------- Projects open as a dark panel in the light theme, a raised one in the dark ---------- */
+html[data-theme] .projects-section { isolation: isolate; }
+html[data-theme] .projects-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--t-panel);
+  clip-path: inset(0 calc((1 - var(--open, 1)) * clamp(14px, 5vw, 72px)) round calc((1 - var(--open, 1)) * 36px));
+}
+html[data-theme="light"] { --t-panel: #101216; }
+html[data-theme="dark"] { --t-panel: #12151A; }
+html[data-theme] .projects-section { --t-solid: #171A20; }
+@media (min-width: 1200px) and (max-width: 1479.98px) {
+  html[data-theme] body.has-rail .projects-section::before { left: -76px; }
+  body.has-rail .gallery.is-active { margin-left: -76px; }
+}
+
+/* ---------- The closing name ---------- */
+.footer__giant {
+  display: flex;
+  justify-content: center;
+  margin: clamp(2rem, 5vw, 5rem) 0 0;
+  padding: 0 0 0.02em;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 10.7vw;
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+  color: var(--t-text, #F4F5F7);
+  user-select: none;
+}
+.footer__giant > span { display: block; overflow: hidden; overflow: clip; padding: 0 0.035em 0.2em; margin: 0 -0.035em -0.04em; }
+.footer__giant > span > span { display: block; will-change: transform; }
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {

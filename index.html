@@ -39,7 +39,7 @@
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Kushagra Kartikey","jobTitle":"Supply Chain & Operations Professional","url":"https://kushagrakartikey-dev.github.io/portfolio/","address":{"@type":"PostalAddress","addressLocality":"Delhi","addressCountry":"IN"},"sameAs":["https://www.linkedin.com/in/kushagrakartikey","https://github.com/kushagrakartikey-dev"],"knowsAbout":["Sales and Operations Planning","Demand forecasting","Inventory management","Strategic sourcing","Procurement","Logistics","Trade compliance","Working-capital management","Lean Six Sigma"]}</script>
-  <link rel="stylesheet" href="styles.css?v=20261227d">
+  <link rel="stylesheet" href="styles.css?v=20261227e">
 
   <!-- Before first paint: mark the page as scriptable (reveal styles only apply when JavaScript runs),
        and choose the motion mode. A visitor's own choice from the Animations switch wins; otherwise
@@ -222,9 +222,30 @@
         </figure>
       </div>
 
+    </section>
+
+    <!-- ============ FLOW ============ -->
+    <!-- Pinned stage: drifting containers lock into a stack as the page scrolls. The words are read once from the heading. -->
+    <section class="flow" aria-labelledby="flow-title">
+      <h2 class="visually-hidden" id="flow-title">Supply chains drift. I bring them into line. Every change, measured.</h2>
+      <div class="flow__pin">
+        <div class="flow__stage">
+          <div class="flow__type" aria-hidden="true">
+            <p class="flow__beat" data-from="0" data-to="0.25"><span class="flow__line"><span>Supply chains</span></span> <span class="flow__line"><span>drift.</span></span></p>
+            <p class="flow__beat" data-from="0.33" data-to="0.62"><span class="flow__line"><span>I bring them</span></span> <span class="flow__line"><span>into line.</span></span></p>
+            <p class="flow__beat" data-from="0.72" data-to="1"><span class="flow__line"><span>Every change,</span></span> <span class="flow__line"><span>measured.</span></span></p>
+          </div>
+          <div class="flow__canvas" data-flow aria-hidden="true"></div>
+          <p class="flow__hint" aria-hidden="true">Push the containers. Scroll to stack them.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RESULTS ============ -->
+    <section class="hero results" aria-labelledby="results-title">
       <!-- Results ledger: three before/after readings, drawn as bars, each marked with the role it came from -->
       <div class="container">
-        <h2 class="visually-hidden">Selected results</h2>
+        <h2 class="visually-hidden" id="results-title">Selected results</h2>
         <ul class="ledger">
           <li class="ledger__item" data-lean>
             <div class="ledger__head">
@@ -529,7 +550,7 @@
     </section>
 
     <!-- ============ PROJECTS ============ -->
-    <section class="section projects-section" id="projects" aria-labelledby="projects-title">
+    <section class="section projects-section" id="projects" data-panel aria-labelledby="projects-title">
       <div class="container">
         <div class="section-head section-head--split reveal-group">
           <h2 class="section-title reveal" id="projects-title">Projects</h2>
@@ -1154,6 +1175,7 @@
         <p><a href="#top">Back to top <span aria-hidden="true">↑</span></a></p>
       </div>
     </div>
+    <p class="footer__giant" data-giant aria-hidden="true">Kushagra Kartikey</p>
   </footer>
 
   <!-- Shown only when a device asks for reduced motion and its visitor has not chosen yet -->
@@ -1180,6 +1202,6 @@
     </div>
   </section>
 
-  <script src="script.js?v=20261227d" defer></script>
+  <script src="script.js?v=20261227e" defer></script>
 </body>
 </html>

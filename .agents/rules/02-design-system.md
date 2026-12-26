@@ -157,3 +157,11 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
   - wide screens: the scroll drives it, and each tool chip lights as its container lands;
   - narrow screens: it plays once;
   - drag: ±0.4 rad.
+
+## Container stage and stage scale (December 2026)
+
+- **Flow stage** (`.flow`, `initFlow`/`buildFlow`): after the hero, a pinned 460vh stage (380vh on phones). Physically lit containers drift and collide, can be pushed or clicked apart, and lock into a stack with the scroll. The words sit behind the canvas: "Supply chains drift. / I bring them into line. / Every change, measured." Colours: graphite, white, steel, brand blue only. Reduced motion shows the finished stack with no pin.
+- The results ledger follows the stage (`.results`).
+- Projects sit on a dark panel (`[data-panel]`, `--t-panel`) that opens from an inset card to full width; the header and rail take dark tokens over dark panels (`head-on-dark`, `rail-on-dark`).
+- Section headings run up to 6.5rem; the name closes the page at full width (`.footer__giant`).
+- Glass tiles need the opaque `--t-solid` layer, or the rim gradient shows through the face as grey.

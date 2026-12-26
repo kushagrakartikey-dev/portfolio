@@ -3907,6 +3907,464 @@
     stage.requestRender();
   }
 
+  /* ---------- Flow: "supply chains drift, I bring them into line" ----------
+     The pinned stage after the hero. Freight containers float in zero gravity, collide, and can be pushed
+     with the pointer; as the page scrolls they leave the drift one by one and lock into a perfect stack.
+     The type sits behind the canvas, so containers pass in front of the words. Progress (0 to 1) comes only
+     from the scroll position, so it runs backwards just as well. Reduced motion shows the finished stack. */
+  var flowState = { target: 0 };
+  function initFlow() {
+    var section = document.querySelector('.flow');
+    if (!section) return;
+    var pin = section.querySelector('.flow__pin');
+    var panel = section.querySelector('.flow__stage');
+    var host = section.querySelector('[data-flow]');
+    var beats = Array.prototype.map.call(section.querySelectorAll('.flow__beat'), function (b) {
+      return { el: b, from: parseFloat(b.getAttribute('data-from')), to: parseFloat(b.getAttribute('data-to')),
+        lines: Array.prototype.slice.call(b.querySelectorAll('.flow__line > span')) };
+    });
+    var hint = section.querySelector('.flow__hint');
+
+    onScroll(function (vh) {
+      if (reducedMotion()) return function () {
+        flowState.target = 1;
+        panel.style.clipPath = '';
+        beats.forEach(function (b) { b.lines.forEach(function (l) { l.style.transform = ''; }); });
+      };
+      var r = section.getBoundingClientRect();
+      if (r.bottom < -vh || r.top > vh * 2) return null;
+      var w = pin.clientWidth;
+      var travel = Math.max(1, r.height - vh);
+      var p = clamp(-r.top / travel, 0, 1);
+      // The panel arrives as an inset card, opens to the full screen, and closes to a card again as it leaves
+      var open = smoothstep(vh * 0.75, 0, r.top) * smoothstep(vh * 0.35, vh, r.bottom);
+      var side = (1 - open) * clamp(w * 0.05, 14, 72), radius = lerp(36, 0, open);
+      return function () {
+        flowState.target = p;
+        panel.style.clipPath = 'inset(' + (side * 0.35).toFixed(1) + 'px ' + side.toFixed(1) + 'px round ' + radius.toFixed(1) + 'px)';
+        beats.forEach(function (b, bi) {
+          b.lines.forEach(function (l, i) {
+            var d = i * 0.022;
+            var up = bi === 0 ? 1 : smoothstep(b.from + d, b.from + 0.075 + d, p);
+            var out = b.to >= 1 ? 0 : smoothstep(b.to + d, b.to + 0.075 + d, p);
+            l.style.transform = 'translate3d(0,' + ((1 - up) * 112 - out * 112).toFixed(2) + '%,0)';
+          });
+        });
+        if (hint) hint.style.opacity = String(1 - smoothstep(0.1, 0.2, p));
+      };
+    });
+
+    if (!webglAvailable()) { host.classList.add('is-unavailable'); return; }
+    observeStageStart(host, function () {
+      loadThree().then(function () {
+        return document.fonts && document.fonts.load ? document.fonts.load('700 120px "Geist"').catch(function () {}) : null;
+      }).then(function () { buildFlow(host, panel); }).catch(function (err) {
+        host.classList.add('is-unavailable');
+        warn('flow', err);
+      });
+    });
+  }
+
+  /** One 20-foot container, about 1,300 triangles: corrugated walls and roof, chamfered frame, corner
+      castings, and a door end with locking bars. Centred on the origin, long side on x. */
+  function containerGeometry(THREE, L, H, W) {
+    var pos = [];
+    function tri(a, b, c, dir) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var d = (uy * vz - uz * vy) * dir[0] + (uz * vx - ux * vz) * dir[1] + (ux * vy - uy * vx) * dir[2];
+      if (d < 0) { var t = b; b = c; c = t; }
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    }
+    function quad(a, b, c, d, dir) { tri(a, b, c, dir); tri(a, c, d, dir); }
+    // A box with chamfered edges, so every beam catches a line of light
+    function beam(cx, cy, cz, w, h, d, ch) {
+      var hx = w / 2, hy = h / 2, hz = d / 2;
+      function v(sx, sy, sz, axis) {
+        return [cx + sx * (axis === 0 ? hx : hx - ch), cy + sy * (axis === 1 ? hy : hy - ch), cz + sz * (axis === 2 ? hz : hz - ch)];
+      }
+      [-1, 1].forEach(function (s) {
+        quad(v(s, -1, -1, 0), v(s, 1, -1, 0), v(s, 1, 1, 0), v(s, -1, 1, 0), [s, 0, 0]);
+        quad(v(-1, s, -1, 1), v(1, s, -1, 1), v(1, s, 1, 1), v(-1, s, 1, 1), [0, s, 0]);
+        quad(v(-1, -1, s, 2), v(1, -1, s, 2), v(1, 1, s, 2), v(-1, 1, s, 2), [0, 0, s]);
+        [-1, 1].forEach(function (t) {
+          quad(v(s, t, -1, 0), v(s, t, 1, 0), v(s, t, 1, 1), v(s, t, -1, 1), [s, t, 0]);
+          quad(v(s, -1, t, 0), v(s, 1, t, 0), v(s, 1, t, 2), v(s, -1, t, 2), [s, 0, t]);
+          quad(v(-1, s, t, 1), v(1, s, t, 1), v(1, s, t, 2), v(-1, s, t, 2), [0, s, t]);
+          [-1, 1].forEach(function (q) { tri(v(s, t, q, 0), v(s, t, q, 1), v(s, t, q, 2), [s, t, q]); });
+        });
+      });
+    }
+    // Trapezoidal corrugation: runs along u from u0 to u1; point(u, depth, v) places it
+    function ribs(u0, u1, n, depth, v0, v1, point, dir) {
+      var step = (u1 - u0) / n, prof = [[0, 0], [0.3, 0], [0.42, 1], [0.88, 1], [1, 0]];
+      for (var i = 0; i < n; i++) for (var k = 0; k < 4; k++) {
+        var a = u0 + (i + prof[k][0]) * step, b = u0 + (i + prof[k + 1][0]) * step;
+        var da = -prof[k][1] * depth, db = -prof[k + 1][1] * depth;
+        quad(point(a, da, v0), point(b, db, v0), point(b, db, v1), point(a, da, v1), dir);
+      }
+    }
+    var x = L / 2, y = H / 2, z = W / 2, f = 0.075, c = 0.014, in_ = 0.022;
+    [-1, 1].forEach(function (s) {
+      ribs(-x + f, x - f, 15, 0.045, -y + f, y - f, function (u, d, v) { return [u, v, s * (z - in_ + d)]; }, [0, 0, s]);
+      [-1, 1].forEach(function (t) {
+        beam(0, s * (y - f / 2), t * (z - f / 2), L - 0.2, f, f, c);
+        beam(s * (x - f / 2), 0, t * (z - f / 2), f, H - 0.2, f, c);
+        beam(s * (x - f / 2), t * (y - f / 2), 0, f, f, W - 0.2, c);
+        [-1, 1].forEach(function (q) { beam(s * (x - 0.058), t * (y - 0.055), q * (z - 0.052), 0.128, 0.122, 0.116, 0.016); });
+      });
+    });
+    ribs(-x + f, x - f, 15, 0.018, -z + f, z - f, function (u, d, v) { return [u, y - 0.016 + d, v]; }, [0, 1, 0]);
+    ribs(-x + f, x - f, 11, 0.06, -z + f, z - f, function (u, d, v) { return [u, -y + 0.012 - d, v]; }, [0, -1, 0]); // floor beams
+    ribs(-z + f, z - f, 6, 0.04, -y + f, y - f, function (u, d, v) { return [-x + in_ - d, v, u]; }, [-1, 0, 0]);
+    // The door end: two leaves, a centre gap, four locking bars with handles
+    [-1, 1].forEach(function (s) {
+      beam(x - 0.045, 0, s * (z - f) / 2, 0.04, H - f * 2 - 0.01, z - f - 0.012, 0.01);
+      [0.13, 0.31].forEach(function (o) {
+        beam(x - 0.012, 0, s * o, 0.024, H - 0.12, 0.024, 0.006);
+        beam(x - 0.004, -0.1, s * (o + 0.045), 0.018, 0.022, 0.11, 0.005);
+        beam(x - 0.008, y * 0.62, s * o, 0.034, 0.035, 0.055, 0.006);
+        beam(x - 0.008, -y * 0.62, s * o, 0.034, 0.035, 0.055, 0.006);
+      });
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+
+  /** A small photo studio, baked once into a reflection map: an overhead softbox, two strip lights and a
+      cool rim. This is what makes painted steel look like painted steel. */
+  function studioEnvironment(THREE, renderer) {
+    var room = new THREE.Scene();
+    room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0x15181E, side: THREE.BackSide })));
+    function light(w, h, x, y, z, r, g, b) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      m.material.color.setRGB(r, g, b);
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      room.add(m);
+    }
+    light(12, 7, 1, 10, 2, 7, 7, 7.2);
+    light(2.2, 12, -10, 1.5, 4, 6, 6.2, 6.6);
+    light(1.4, 10, 10, 1, 5, 4.5, 4.6, 4.8);
+    light(10, 1.2, 0, -1, -11, 1.4, 2.4, 5);
+    light(16, 5, 0, 3, 14, 0.7, 0.72, 0.78);
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    var tex = pmrem.fromScene(room, 0.025).texture;
+    pmrem.dispose();
+    room.traverse(function (o) { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    return tex;
+  }
+
+  function buildFlow(host, panel) {
+    var THREE = window.THREE;
+    var small = window.matchMedia('(max-width: 767.98px)').matches;
+    var stage = createStage(host, small ? 34 : 28);
+    stage.themable = false; // lit by its own studio in both themes
+    stage.pixelRatio = Math.min(stage.pixelRatio, small ? 1.5 : 1.75);
+    var renderer = stage.renderer, scene = stage.scene, camera = stage.camera;
+    renderer.setPixelRatio(stage.pixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environment = studioEnvironment(THREE, renderer);
+
+    var L = 2.5, H = 1.06, W = 1.0;
+    var cols = small ? 1 : 3, rows = small ? 5 : 3, deep = 3;
+    var N = cols * rows * deep;
+    var rnd = seeded(29);
+
+    var key = new THREE.DirectionalLight(0xFFFFFF, 1.55);
+    key.position.set(-3.5, 12, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+    var sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 32;
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 5;
+    scene.add(key);
+
+    var paint = new THREE.MeshPhysicalMaterial({ color: 0xFFFFFF, roughness: 0.4, metalness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.18, envMapIntensity: 0.62 });
+    var boxes = new THREE.InstancedMesh(containerGeometry(THREE, L, H, W), paint, N);
+    boxes.castShadow = boxes.receiveShadow = true;
+    boxes.frustumCulled = false;
+    boxes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(boxes);
+
+    // The house mark, stencilled on both long sides
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    var cx = cv.getContext('2d');
+    cx.fillStyle = '#fff'; cx.font = '700 118px "Geist", Arial, sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'center';
+    cx.fillText('KK', 128, 68);
+    var markTex = new THREE.CanvasTexture(cv); markTex.anisotropy = 4;
+    var plate = new THREE.PlaneGeometry(0.72, 0.36);
+    var back = plate.clone().rotateY(Math.PI).translate(-0.68, 0.1, -W / 2 + 0.018);
+    plate.translate(0.68, 0.1, W / 2 - 0.018);
+    var mp = new Float32Array(plate.attributes.position.count * 6), mu = new Float32Array(plate.attributes.uv.count * 4), idx = [];
+    mp.set(plate.attributes.position.array, 0); mp.set(back.attributes.position.array, plate.attributes.position.array.length);
+    mu.set(plate.attributes.uv.array, 0); mu.set(back.attributes.uv.array, plate.attributes.uv.array.length);
+    [0, plate.attributes.position.count].forEach(function (o) { Array.prototype.forEach.call(plate.index.array, function (i) { idx.push(i + o); }); });
+    var markGeo = new THREE.BufferGeometry();
+    markGeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    markGeo.setAttribute('uv', new THREE.BufferAttribute(mu, 2));
+    markGeo.setIndex(idx);
+    var marks = new THREE.InstancedMesh(markGeo, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, depthWrite: false, opacity: 0.92 }), N);
+    marks.frustumCulled = false;
+    marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(marks);
+
+    // The quay appears as the stack forms: only its shadow is ever drawn
+    var floorY = -(rows * H) / 2 - 0.05;
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = floorY;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    var GRAPHITE = 0x16191F, WHITE = 0xD3D8E0, STEEL = 0x5E6673, BLUE = 0x0A55E0;
+    var body = [], colour = new THREE.Color();
+    // Colours in even shares, shuffled, so the finished stack reads as a mixed yard rather than stripes
+    var pattern = [];
+    for (var pi = 0; pi < N; pi++) pattern.push([WHITE, GRAPHITE, BLUE, WHITE, STEEL, GRAPHITE][pi % 6]);
+    for (var pj = N - 1; pj > 0; pj--) { var pk = Math.floor(rnd() * (pj + 1)), pt = pattern[pj]; pattern[pj] = pattern[pk]; pattern[pk] = pt; }
+    var i = 0;
+    for (var r = 0; r < rows; r++) for (var d = 0; d < deep; d++) for (var c = 0; c < cols; c++) {
+      var a = rnd() * Math.PI * 2, u = rnd() * 2 - 1, rad = 5 + rnd() * 5, sq = Math.sqrt(1 - u * u);
+      var hex = i === N - 1 ? BLUE : pattern[i];
+      body.push({
+        p: new THREE.Vector3(Math.cos(a) * sq * rad, u * rad * 0.8, Math.sin(a) * sq * rad),
+        v: new THREE.Vector3(), w: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5),
+        q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6.3, rnd() * 6.3, rnd() * 6.3)),
+        slot: new THREE.Vector3((c - (cols - 1) / 2) * (L + 0.05), floorY + H / 2 + r * (H + 0.012), (d - (deep - 1) / 2) * (W + 0.06)),
+        // Bottom rows first, back to front; the last one is held for the closing beat
+        delay: i === N - 1 ? 0.86 : (i / N) * 0.62 + rnd() * 0.05,
+        s: 0, ax: new THREE.Vector3()
+      });
+      boxes.setColorAt(i, colour.set(hex));
+      marks.setColorAt(i, colour.set(hex === WHITE ? 0x15181D : 0xF4F6F9));
+      i++;
+    }
+    var slotQ = new THREE.Quaternion();
+
+    // Three spheres stand in for each container: cheap to test, and close enough for a slow drift
+    var OFF = [-0.78, 0, 0.78], R = 0.71;
+    var t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), dq = new THREE.Quaternion();
+    var mouse = { x: 0, y: 0, lx: 0, ly: 0, on: false, hit: new THREE.Vector3(0, 0, 99), prev: new THREE.Vector3(), burst: 0 };
+    var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), nrm = new THREE.Vector3();
+
+    function push(b, at, fx, fy, fz) { // impulse at an offset from the centre
+      b.v.x += fx; b.v.y += fy; b.v.z += fz;
+      b.w.x += (at.y * fz - at.z * fy) * 0.55; b.w.y += (at.z * fx - at.x * fz) * 0.55; b.w.z += (at.x * fy - at.y * fx) * 0.55;
+    }
+    var clock = 0;
+    function drift(dt) {
+      clock += dt;
+      var spread = small ? [1.9, 1.05, 1.9] : [0.95, 1.5, 1.35];
+      for (var i = 0; i < N; i++) {
+        var b = body[i];
+        if (b.s > 0.001) { b.v.multiplyScalar(0.9); b.w.multiplyScalar(0.9); continue; }
+        var g = 1.5 * dt;
+        b.v.x -= b.p.x * g * spread[0]; b.v.y -= b.p.y * g * spread[1]; b.v.z -= b.p.z * g * spread[2];
+        // A slow swirl keeps the mass alive when nobody touches it
+        b.v.x += -b.p.z * 0.16 * dt; b.v.z += b.p.x * 0.16 * dt;
+        b.w.x += Math.sin(clock * 0.5 + i) * 0.12 * dt; b.w.y += Math.cos(clock * 0.4 + i * 1.7) * 0.12 * dt;
+        b.ax.set(1, 0, 0).applyQuaternion(b.q);
+      }
+      for (var m = 0; m < N; m++) {
+        var A = body[m]; if (A.s > 0.001) continue;
+        for (var n = m + 1; n < N; n++) {
+          var B = body[n]; if (B.s > 0.001) continue;
+          if (A.p.distanceToSquared(B.p) > 8.2) continue;
+          for (var e = 0; e < 3; e++) for (var h = 0; h < 3; h++) {
+            t1.copy(A.ax).multiplyScalar(OFF[e]); t2.copy(B.ax).multiplyScalar(OFF[h]);
+            t3.copy(A.p).add(t1).sub(B.p).sub(t2);
+            var dist = t3.length(), over = R * 2 - dist;
+            if (over <= 0 || dist < 1e-4) continue;
+            t3.multiplyScalar(1 / dist);
+            var rel = (A.v.x - B.v.x) * t3.x + (A.v.y - B.v.y) * t3.y + (A.v.z - B.v.z) * t3.z;
+            var j = (over * 34 * dt - Math.min(0, rel) * 0.35) * 0.5;
+            push(A, t1, t3.x * j, t3.y * j, t3.z * j);
+            push(B, t2, -t3.x * j, -t3.y * j, -t3.z * j);
+          }
+        }
+        if (mouse.on) {
+          for (var k = 0; k < 3; k++) {
+            t1.copy(A.ax).multiplyScalar(OFF[k]);
+            t3.copy(A.p).add(t1).sub(mouse.hit);
+            var md = t3.length(), reach = 1.9;
+            if (md < reach) { t3.multiplyScalar((reach - md) * 11 * dt / (md || 1)); push(A, t1, t3.x, t3.y, t3.z); }
+          }
+        }
+        if (mouse.burst > 0) { t3.copy(A.p).sub(mouse.hit); var bl = Math.max(0.8, t3.length()); t3.multiplyScalar(9 / (bl * bl)); push(A, A.ax, t3.x, t3.y, t3.z); }
+      }
+      mouse.burst = 0;
+      var damp = Math.exp(-dt * 1.5), spin = Math.exp(-dt * 1.1);
+      for (var o = 0; o < N; o++) {
+        var C = body[o]; if (C.s > 0.001) continue;
+        C.v.multiplyScalar(damp).clampLength(0, 9); C.w.multiplyScalar(spin).clampLength(0, 4);
+        C.p.addScaledVector(C.v, dt);
+        dq.set(C.w.x * dt / 2, C.w.y * dt / 2, C.w.z * dt / 2, 0).multiply(C.q);
+        C.q.set(C.q.x + dq.x, C.q.y + dq.y, C.q.z + dq.z, C.q.w + dq.w).normalize();
+      }
+    }
+
+    var cur = flowState.target, mat = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    function place() {
+      var q = smoothstep(0.2, 0.78, cur) * 0.5 + clamp((cur - 0.2) / 0.58, 0, 1) * 0.5;
+      for (var i = 0; i < N; i++) {
+        var b = body[i], s = clamp((q - b.delay) / (i === N - 1 ? 0.14 : 0.3), 0, 1);
+        b.s = s;
+        if (s <= 0) { P.copy(b.p); Q.copy(b.q); }
+        else {
+          // Turn and travel first, then come straight down into the slot
+          var move = smoothstep(0, 0.72, s), fall = smoothstep(0.5, 1, s);
+          P.set(lerp(b.p.x, b.slot.x, move), 0, lerp(b.p.z, b.slot.z, move));
+          var hover = Math.max(b.slot.y + 1.5, b.p.y * 0.4);
+          P.y = lerp(lerp(b.p.y, hover, smoothstep(0, 0.55, s)), b.slot.y, fall);
+          Q.copy(b.q).slerp(slotQ, smoothstep(0, 0.66, s));
+        }
+        mat.compose(P, Q, one);
+        boxes.setMatrixAt(i, mat); marks.setMatrixAt(i, mat);
+      }
+      boxes.instanceMatrix.needsUpdate = marks.instanceMatrix.needsUpdate = true;
+      floor.material.opacity = 0.4 * smoothstep(0.25, 0.8, q);
+      return q;
+    }
+
+    if (finePointer()) {
+      panel.addEventListener('pointermove', function (e) {
+        var r = host.getBoundingClientRect();
+        mouse.x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+        mouse.y = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1);
+        mouse.on = true;
+      }, { passive: true });
+      panel.addEventListener('pointerleave', function () { mouse.on = false; });
+    }
+    panel.addEventListener('click', function (e) {
+      var r = host.getBoundingClientRect();
+      mouse.x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+      mouse.y = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1);
+      aim(); mouse.burst = 1;
+    });
+    function aim() {
+      ray.setFromCamera(ndc.set(mouse.x, mouse.y), camera);
+      camera.getWorldDirection(nrm).negate();
+      plane.setFromNormalAndCoplanarPoint(nrm, t1.copy(nrm).multiplyScalar(1.1));
+      ray.ray.intersectPlane(plane, mouse.hit);
+    }
+
+    var base = 17;
+    stage.onResize = function (w, h) {
+      // Keep the whole stack in frame on any shape of screen
+      var tan = Math.tan(camera.fov * Math.PI / 360), wide = small ? 5.0 : 13.4, tall = small ? 10.4 : 9.2;
+      base = Math.max(tall / 2 / tan, wide / 2 / tan / (w / h));
+    };
+    function shoot(q) {
+      var yaw = lerp(-0.42, small ? 0.72 : 0.56, smoothstep(0.05, 1, cur)) + mouse.lx * 0.09;
+      var pitch = lerp(0.06, 0.33, q) - mouse.ly * 0.05;
+      var dist = base * lerp(0.94, 1.06, q);
+      camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+      camera.lookAt(0, lerp(0.3, 0, q), 0);
+      camera.updateMatrixWorld();
+    }
+
+    stage.animating = function () { return !reducedMotion(); };
+    stage.update = function (dt) {
+      var still = reducedMotion();
+      cur = still ? 1 : cur + (flowState.target - cur) * (1 - Math.exp(-dt * 7));
+      mouse.lx += ((still ? 0 : mouse.x) - mouse.lx) * (1 - Math.exp(-dt * 3));
+      mouse.ly += ((still ? 0 : mouse.y) - mouse.ly) * (1 - Math.exp(-dt * 3));
+      var q = place();
+      shoot(q);
+      if (!still && q < 0.9) { if (mouse.on) aim(); drift(Math.min(dt, 1 / 30)); }
+    };
+    // Settle the drift before anyone sees it
+    for (var w = 0; w < 150; w++) drift(1 / 40);
+    stage.resize();
+    host.classList.add('is-ready');
+    stage.requestRender();
+  }
+
+  /* ---------- Light theme: the header and the rail switch to their dark glass while a dark panel is behind them ---------- */
+  function initChromeTone() {
+    var panels = Array.prototype.slice.call(document.querySelectorAll('.flow, [data-panel]'));
+    if (!panels.length) return;
+    var head = null, rail = null;
+    onScroll(function (vh) {
+      var h = false, r = false;
+      panels.forEach(function (el) {
+        // The calm stage stays an inset card, so it never sits behind the rail
+        if (reducedMotion() && el.classList.contains('flow')) return;
+        var b = el.getBoundingClientRect();
+        if (b.top < 24 && b.bottom > 48) h = true;
+        if (b.top < vh * 0.15 && b.bottom > vh * 0.8) r = true;
+      });
+      if (h === head && r === rail) return null;
+      return function () {
+        head = h; rail = r;
+        root.classList.toggle('head-on-dark', h);
+        root.classList.toggle('rail-on-dark', r);
+      };
+    });
+  }
+
+  /* ---------- The marquee answers the scroll: it runs faster, and the other way, with the page ---------- */
+  function initMarqueeSpeed() {
+    var box = document.querySelector('.marquee');
+    var tracks = box && box.querySelectorAll('.marquee__track');
+    if (!tracks || !tracks.length || !tracks[0].getAnimations) return;
+    var last = window.scrollY, rate = 1, raf = 0, kick = 0;
+    function step() {
+      raf = 0;
+      rate += (1 + kick - rate) * 0.12;
+      kick *= 0.9;
+      Array.prototype.forEach.call(tracks, function (t) {
+        t.getAnimations().forEach(function (a) { a.playbackRate = rate; });
+      });
+      if (Math.abs(rate - 1) > 0.02 || Math.abs(kick) > 0.02) raf = window.requestAnimationFrame(step);
+    }
+    onScroll(function (vh) {
+      var y = window.scrollY, dy = y - last; last = y;
+      var r = box.getBoundingClientRect();
+      if (reducedMotion() || r.bottom < 0 || r.top > vh) return null;
+      return function () { kick = clamp(kick + dy * 0.05, -7, 7); if (!raf) raf = window.requestAnimationFrame(step); };
+    });
+  }
+
+  /* ---------- Projects open as a panel: an inset card that grows to the full width as it arrives ---------- */
+  function initPanels() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-panel]'), function (el) {
+      onScroll(function (vh) {
+        var r = el.getBoundingClientRect();
+        if (r.bottom < -vh * 0.5 || r.top > vh * 1.2) return null;
+        var open = reducedMotion() ? 1 : smoothstep(vh, vh * 0.12, r.top) * smoothstep(vh * 0.2, vh * 0.9, r.bottom);
+        return function () { el.style.setProperty('--open', open.toFixed(4)); };
+      });
+    });
+  }
+
+  /* ---------- The name closes the page, each letter rising with the scroll ---------- */
+  function initGiantName() {
+    var el = document.querySelector('[data-giant]');
+    if (!el) return;
+    var letters = [];
+    var text = el.textContent; el.textContent = '';
+    text.split('').forEach(function (ch) {
+      var o = document.createElement('span'), s = document.createElement('span');
+      s.textContent = ch === ' ' ? '\u00a0' : ch;
+      o.appendChild(s); el.appendChild(o); letters.push(s);
+    });
+    onScroll(function (vh) {
+      var r = el.getBoundingClientRect();
+      if (r.top > vh * 1.1) return null;
+      var end = document.documentElement.scrollHeight - vh - window.scrollY; // distance left to the page's foot
+      var p = reducedMotion() ? 1 : clamp(1 - end / (r.height * 1.25 + 60), 0, 1);
+      return function () {
+        letters.forEach(function (s, i) {
+          var t = smoothstep(i * 0.028, 0.5 + i * 0.028, p);
+          s.style.transform = 'translate3d(0,' + ((1 - t) * 105).toFixed(1) + '%,0)';
+        });
+      };
+    });
+  }
+
   /* ---------- Boot ---------- */
   safely('theme', initThemeToggle);
   safely('smooth scroll', initSmoothScroll);
@@ -3938,4 +4396,9 @@
   safely('prism', initPrism);
   safely('sectors', initSectors);
   safely('signal', initSignal);
+  safely('flow', initFlow);
+  safely('marquee speed', initMarqueeSpeed);
+  safely('panels', initPanels);
+  safely('chrome tone', initChromeTone);
+  safely('giant name', initGiantName);
 })();
