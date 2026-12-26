@@ -10,7 +10,7 @@ Act as senior frontend engineer, UI/UX designer, accessibility specialist, perfo
 
 ## Phase 1 — Inspect
 
-1. Read the resume (`assets/documents/resume.pdf` or the file the owner provides) and rule 01. List any conflicts between them and ask the owner. Do not guess.
+1. Read the resume the owner provides (outside the repo) and rule 01. List any conflicts between them and ask the owner. Do not guess.
 2. Open each project repository README listed in rule 01. Use only the features those READMEs confirm, and note that each one runs on synthetic data.
 3. Look at the reference screenshots and `https://rehan19-cmd.github.io/portfolio/` (inspiration only; copy nothing).
 
@@ -22,7 +22,7 @@ Act as senior frontend engineer, UI/UX designer, accessibility specialist, perfo
 4. **Project screenshots.** Open each live dashboard at 1440×900, wait for the charts to render, and capture the first screen. Crop to 16:10 from the top-left. Save each as WebP at 1200 and 640 pixels wide, named `assets/images/project-<sop|sourcing|procurement|lean-six-sigma>-<width>.webp`. If the procurement dashboard does not load, use `docs/images/dashboard_compliance.png` from its repository instead.
 5. **Favicon.** Make `assets/icons/favicon.svg`: a blue → cyan → emerald rounded square with "KK" in dark ink.
 6. **Logos.** Save the official DHL, Decathlon and BWF logos as served on each organisation's own website (dhl.com's header `dhl-logo.svg`, decathlon.in's header logo, bwfbadminton.com's `logo-bwf-rgb.svg`) to `assets/logos/dhl.svg`, `decathlon.svg` and `bwf.svg`. Use them unaltered: strip only scripts or tracking attributes, and check they contain no `<script>` or event handlers.
-7. **Resume.** Use the owner's own PDF if they provide one. Otherwise typeset a two-page A4 PDF from the resume text, applying the exclusions in rule 01 (no CGPA, no Lucknow University, no badminton or competitions, no Lovable link). Print it with headless Chromium to `assets/documents/resume.pdf`, then ask the owner to review it.
+7. **Resume.** The site publishes no resume file and offers no resume download (owner decision). Do not add a PDF to the repo.
 
 ## Phase 3 — Build `index.html`
 

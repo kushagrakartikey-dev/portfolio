@@ -37,7 +37,7 @@
 | WhatsApp | +91 77049 74192 | `https://wa.me/917704974192` (digits only, no query string) |
 | LinkedIn | in/kushagrakartikey | `https://www.linkedin.com/in/kushagrakartikey` |
 | GitHub | kushagrakartikey-dev | `https://github.com/kushagrakartikey-dev` |
-| Resume | Not linked | `assets/documents/resume.pdf` stays in the repo, but the site offers no resume download anywhere (owner decision) |
+| Resume | Not published | No resume file in the repo and no resume download anywhere on the site (owner decision) |
 
 ## Experience (most recent first)
 

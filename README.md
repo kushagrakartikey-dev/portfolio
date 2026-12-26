@@ -20,8 +20,6 @@ kushagra-kartikey-portfolio-3d/
 ├── script.js                  Menu, scroll effects, counters, projects gallery, service-level model, Animations switch, the six 3D scenes
 ├── README.md                  This file
 └── assets/
-    ├── documents/
-    │   └── resume.pdf         The resume PDF, not linked from the site
     ├── images/                Project dashboard screenshots (WebP, 640 and 1200 px wide)
     ├── logos/                 Official DHL, Decathlon and BWF logos (SVG), shown beside those roles
     ├── icons/
@@ -79,7 +77,7 @@ git push -u origin main
 
 ### 3. Make sure the resume and assets are included
 
-After uploading, open the repository on GitHub and check that you can see `assets/documents/resume.pdf`, the `assets/images` folder with ten `.webp` files, `assets/logos` with three `.svg` files, `assets/fonts`, `assets/icons` and `assets/vendor`. If any are missing, upload them into the same folders. Folder and file names are case-sensitive on GitHub Pages: `Resume.pdf` and `resume.pdf` are different files.
+After uploading, open the repository on GitHub and check that you can see the `assets/images` folder with ten `.webp` files, `assets/logos` with three `.svg` files, `assets/fonts`, `assets/icons` and `assets/vendor`. If any are missing, upload them into the same folders. Folder and file names are case-sensitive on GitHub Pages: `Logo.svg` and `logo.svg` are different files.
 
 ### 4. Turn on GitHub Pages
 
@@ -102,7 +100,6 @@ Common updates:
 | To change | Edit |
 | --- | --- |
 | Any text, role, metric or link | `index.html` (each section starts with a comment such as `============ EXPERIENCE ============`) |
-| The resume | Replace `assets/documents/resume.pdf` with a file of the same name (the site does not link to it) |
 | Colours, fonts, spacing | The tokens at the top of `styles.css` (section 2) |
 | Places and lanes on the globe | `PLACES` and `ARCS` near the globe code in `script.js` |
 | A result in Experience | Its tile in `index.html`: the figure, its `data-count-to` value, and the graphic's class (for example `gauge--95` or `bar--r30`, defined near `.gauge` and `.bar` in `styles.css`) |

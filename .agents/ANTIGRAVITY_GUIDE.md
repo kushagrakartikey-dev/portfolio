@@ -46,7 +46,7 @@ The site is published from the repository `kushagrakartikey-dev/portfolio` at ht
 Use this path if you want Antigravity to write the whole site itself.
 
 1. Make a new empty folder.
-2. Copy into it `AGENTS.md`, the whole `.agents` folder, and your resume as `assets/documents/resume.pdf`.
+2. Copy into it `AGENTS.md` and the whole `.agents` folder. Give the agent your resume to read, but do not add it to the site's files.
 3. Open that folder in Antigravity.
 4. Paste this prompt:
 
@@ -59,7 +59,6 @@ Build the complete Kushagra Kartikey portfolio website following AGENTS.md and e
 ## Useful follow-up prompts
 
 - **Change text:** `In the About section, change "<old sentence>" to "<new sentence>". Keep the layout, then show me the section at 1440 and 390.`
-- **Replace the resume:** `I have replaced assets/documents/resume.pdf.` (The site does not link to it; do not add a resume download unless I ask.)
 - **Add canonical and preview tags once the site is live:** `The site is live at <URL>. Add the canonical and og:image tags as described in /qa-and-publish step 5.`
 - **Design check:** `Compare the live site with .agents/reference/ at 1440 and 390 and list any visual differences, worst first. Do not change anything until I approve.`
 

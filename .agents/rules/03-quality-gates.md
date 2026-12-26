@@ -48,7 +48,7 @@ Interaction checks:
 6. Every nav link (eight, including Industries) and both hero CTAs land with the section's first block just below the sticky bar. That block is the heading, the marquee in Skills, or the panel in Contact. Jump instantly when testing; the final position matches a smooth scroll's.
 7. The mobile menu opens, closes on Escape, closes on select and closes on an outside click.
 8. Keyboard Tab order runs skip link → wordmark → nav, with focus always visible.
-9. No link on any page points to `resume.pdf`.
+9. No page links to a resume, and the repo holds no resume PDF.
 10. All project images load.
 11. Reduced motion (the gentle mode):
     - nothing travels or turns: every reveal, tile, split heading and hero letter keeps `transform: none`;
