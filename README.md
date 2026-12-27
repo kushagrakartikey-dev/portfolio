@@ -130,7 +130,9 @@ Around the scenes, the page itself moves in depth:
   - the buttons drift slightly toward the mouse.
 - **Headings and About:** headings rise word by word, and the About statement lights up word by word as you read. Beside it, your work runs across the value chain (Plan, Source, Make, Deliver, Enable), each stage with one result that counts up, joined by a line that draws down; sixteen sector chips follow.
 - **Experience:** a gradient line with a glowing head runs down the roles as you pass them. Each role shows its company logo, and its results arrive as tiles one after another: gauges sweep to their percentage, reduction bars shrink, dots appear one by one and every figure counts up.
-- **Projects:** two to a row, each dashboard mounted on one of the container paints. The sheets bend as they rise into view, flex with the scroll and lie flat to be read (`initSheets`, WebGL; the ordinary image shows at rest and without WebGL). Pointing at a dashboard ripples it, rolls its title over and shows an "Open dashboard" label; a click opens it.
+- **Projects:** on a computer, one large curved screen holds still while the page moves and each dashboard flows into the next like liquid (`initScreen`); a click opens the live dashboard. On phones each project shows its own picture, which bends as it arrives (`initSheets`).
+- **Experience:** a field of 480 dots re-forms for every result with true counts (`initFields`; set by `data-dots` and `data-unit` in the markup).
+- **Industries:** a 3D city with one district per group and one named tower per sector; scrolling flies through it (`buildSectors`).
 - **Skills:** two rows of your skills and tools glide past in opposite directions above the container yard.
 - **Industries:** sixteen tiles in four colour-coded groups (consumer and retail, industrial and manufacturing, trade and logistics, services and sustainability), each naming the role, project or certificate behind it.
 - **Tiles everywhere** (results, strategy, industries, education, certificates) lean slightly toward the mouse in 3D, with a gradient edge and a soft light that follows the pointer.

@@ -180,3 +180,10 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
 - **Projects** (`initSheets`, `initProjectCards`): a two-column grid. One hidden WebGL2 canvas draws every dashboard as a bendable sheet and is copied into the cards on screen; a flat card shows its plain image. The layout in the shader (84% window, 1.6 ratio, 20px corners, `data-paint` colour) must match `.project__media` and `.project__window` in the CSS.
 - **Experience** (`initUnfold`): an open two-column spread per role, results in plain type, one painted lead result. `[data-unfold]` panels open from a small tilted sheet; reduced motion shows them open.
 - **Titles** roll in letter by letter (`initSplitText`, `.roll`).
+
+## Three living sections (27 December 2026, second pass)
+
+- **Projects** (`initScreen`, from 1024px wide): one sticky curved WebGL2 screen on the left; each project is an ordinary list item on the right, and the scroll position between two items drives a liquid change of picture (`uMix`). The screen lights the page around it. No panel and no coloured mats. Below 1024px, or without WebGL2, `initSheets` shows each project's own picture on a neutral mat.
+- **Experience** (`initFields`): one canvas per role, 480 dots, re-formed for each result. The shape is set in the markup: `data-dots="shape lit total"` and `data-unit` for the caption. Counts must be true to the figure beside them; change both together.
+- **Industries** (`buildSectors`): a full-width sticky city, one district per group and one tower per sector, named from the list. The reader's place in the list flies the camera. Hovering a row lights its tower.
+- **Dashboard images** are 2x renders of the six dashboards at 1440x900, saved at 2200, 1200 and 640px wide.
