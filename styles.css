@@ -2977,8 +2977,8 @@ html[data-theme="dark"],
 html[data-theme="light"].head-on-dark .site-header,
 html[data-theme="light"].rail-on-dark .rail {
   color-scheme: dark;
-  --t-bg: #050506;
-  --t-bg-deep: #020203;
+  --t-bg: #111214;
+  --t-bg-deep: #0B0C0D;
   --t-text: #F4F5F7;
   --t-text-soft: #C3C6CC;
   --t-text-muted: #8F949C;
@@ -3041,7 +3041,7 @@ html[data-theme] ::selection { background: var(--t-accent-soft); }
 /* The ground: near black, with one neutral light falling off from the top of the screen and the corners
    left darker. No colour in it, and nothing moves. Fine grain keeps the fall-off from banding. */
 html[data-theme] body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: var(--t-ground); pointer-events: none; }
-html[data-theme="dark"] { --t-ground: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.6) 100%), radial-gradient(80% 60% at 50% -14%, rgba(255, 255, 255, 0.022), transparent 72%), #050506; }
+html[data-theme="dark"] { --t-ground: #111214; }
 html[data-theme="light"] { --t-ground: radial-gradient(90% 70% at 50% -12%, #FFFFFF, transparent 72%), #F4F4F2; }
 html[data-theme] body::after {
   content: "";
@@ -4104,7 +4104,7 @@ html[data-theme] .project .tags li { padding: 0; background: none; border: 0; bo
 /* ---------- Glass belongs to what floats: the header, the rail and the menus. Content sits on flat,
    quiet surfaces, so the page is read rather than looked at ---------- */
 html[data-theme="light"] { --t-surface: #FFFFFF; }
-html[data-theme="dark"] { --t-surface: #0B0C0F; }
+html[data-theme="dark"] { --t-surface: #17181B; }
 html[data-theme] main :is(.chips li, .tool-list li, .about__place, .booking, .case-facts li, .case-panel, .tradeoff, .yard__stage, .strategy-prism__stage, .industries-model__stage) {
   background: var(--t-surface); border: 1px solid var(--t-edge); box-shadow: none;
 }
@@ -4253,7 +4253,7 @@ html[data-theme] .contact__grid {
   align-items: end;
   padding: calc(var(--nav-h) + 3rem) max(var(--gutter), (100% - var(--maxw)) / 2 + var(--gutter)) clamp(3rem, 6vw, 5rem);
   border: 0; border-radius: 0; box-shadow: none;
-  background: #0A0A0C;
+  background: #0D0E10;
   color: #FFFFFF;
   border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
@@ -4321,6 +4321,7 @@ html[data-theme="light"] .project__media { --paint: #E2E6ED; }
 
 /* ---------- Experience: the story and its results on the left, a working model on the right ---------- */
 html[data-theme] .role.has-field { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto auto auto auto; }
+.field-pair { display: contents; }
 .has-field .field { grid-column: 2; grid-row: 1 / 6; }
 .has-field .field__hold { position: sticky; top: max(calc(var(--nav-h) + 1.5rem), calc(50vh - 19rem)); }
 .field__view { position: relative; height: min(34rem, calc(100vh - var(--nav-h) - 7rem)); }
@@ -4349,6 +4350,7 @@ html[data-motion="full"] .has-field .metric:not(.is-current) { opacity: 0.3; }
 @media (max-width: 899.98px) {
   html[data-theme] .role.has-field { display: block; }
   .has-field .role__body { display: block; }
+  .field-pair { display: block; }
   .has-field .field { position: sticky; top: calc(var(--nav-h) + 0.25rem); z-index: 2; margin-top: 2rem; }
   /* A frosted sheet that fades out at its foot, so results pass under the model without a hard edge */
   .has-field .field::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--gutter) * -1) -2.5rem -2.1rem; background: color-mix(in srgb, var(--t-bg) 70%, transparent); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); -webkit-mask-image: linear-gradient(#000 calc(100% - 3rem), transparent), linear-gradient(90deg, transparent, #000 1.75rem); mask-image: linear-gradient(#000 calc(100% - 3rem), transparent), linear-gradient(90deg, transparent, #000 1.75rem); -webkit-mask-composite: source-in; mask-composite: intersect; pointer-events: none; }
@@ -4443,6 +4445,16 @@ html[data-theme] .contact__grid .booking .btn--accent { background: var(--paint-
   :is(.skill-list, .tool-list):has(> li:hover) > li:not(:hover) { opacity: 0.34; }
   .sector-group:has(li:hover) li:not(:hover) > * { opacity: 0.4; }
 }
+
+/* ---------- The export line, farm to ship (buildRoadmap) ---------- */
+@media (max-width: 899.98px) { .roadmap__stage canvas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); } }
+html[data-theme] .role .roadmap__stage, html[data-theme] .case-roadmap .roadmap__stage { height: clamp(20rem, 58vh, 34rem); border-radius: 0; background: none; border: 0; box-shadow: none; overflow: visible; }
+html[data-theme] .roadmap__label { padding: 0.36rem 0.66rem; border: 0; border-radius: 6px; background: var(--t-text); color: var(--t-bg); font-weight: 500; box-shadow: none; }
+html[data-theme] .roadmap__label--plan { background: var(--paint-signal); color: #0B0C0E; }
+.roadmap__key--solid::before { background: var(--paint-blue); }
+.roadmap__key--outline::before { border: 0; background: var(--paint-signal); }
+@media (min-width: 900px) and (max-width: 1199.98px) { html[data-theme] .roadmap__label { padding: 0.28rem 0.5rem; font-size: 0.6875rem; } }
+@media (max-width: 639.98px) { html[data-theme] .role .roadmap__stage, html[data-theme] .case-roadmap .roadmap__stage { height: 21rem; } html[data-theme] .roadmap__label { max-width: none; white-space: nowrap; } }
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {

@@ -1119,7 +1119,7 @@
     }
     function paintMeta(theme) {
       Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (m) {
-        m.setAttribute('content', theme === 'dark' ? '#050506' : '#F4F4F2');
+        m.setAttribute('content', theme === 'dark' ? '#111214' : '#F4F4F2');
       });
     }
     function sync() {
@@ -1583,8 +1583,8 @@
     };
 
     stage.resize = function () {
-      var rect = host.getBoundingClientRect();
-      var w = Math.max(1, Math.round(rect.width)), h = Math.max(1, Math.round(rect.height));
+      // The layout size, not the size on screen: a panel that is still unfolding is scaled down
+      var w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
       if (w === stage.width && h === stage.height) return;
       stage.width = w;
       stage.height = h;
@@ -2381,13 +2381,15 @@
   }
 
   /* ==========================================================================
-     Capacity-roadmap model
-     A small 3D model of the cooperative's export supply chain, built only from
-     the resume figures: 2,000 smallholder farms, washing stations from 3 to 6
-     (recommended) and a roadmap to 20 export containers (384 MT) a year for
-     the EU market. Solid = in place; dashed outline = recommended or roadmap.
-     It assembles when it scrolls into view, can be dragged to turn it, and is
-     still under reduced motion. The figcaption carries the same facts.
+     Capacity roadmap: the cooperative's export line as one working model
+     Farm to ship in a single run, built only from the resume figures: 2,000
+     smallholder farms (one coffee plant each), 3 washing stations in place and
+     3 more recommended, hulling and a cupping lab brought in-house, and a
+     roadmap to 20 export containers (384 MT) a year for the EU market.
+     Blue = in place; orange = recommended or roadmap. It builds from the farms
+     to the ship when it scrolls into view, can be dragged to turn it, and is
+     still under reduced motion. On phones the camera travels the line with the
+     scroll. The figcaption carries the same facts.
      ========================================================================== */
   var ROADMAP = { farms: 2000, stationsNow: 3, stationsRecommended: 3, containers: 20 };
 
@@ -2408,536 +2410,169 @@
   }
 
   function buildRoadmap(host) {
-    var THREE = window.THREE;
-    var rand = seeded(2000);
-    var stage = createStage(host, 26);
-    var scene = stage.scene, camera = stage.camera;
+    var THREE = window.THREE, rand = seeded(2000), kit = modelKit(THREE);
+    var stage = createStage(host, 20, { ratio: 2, minRatio: 1.25, antialias: true });
+    stage.themable = false; // tones itself, below
+    var scene = stage.scene, camera = stage.camera, renderer = stage.renderer;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environment = studioEnvironment(THREE, renderer);
+    var key = new THREE.DirectionalLight(0xFFFFFF, 1.5);
+    key.position.set(-6, 11, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    var sc = key.shadow.camera; sc.left = -11; sc.right = 11; sc.top = 7; sc.bottom = -7; sc.near = 1; sc.far = 30;
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
+    scene.add(key);
 
-    // Colour-coded by role: farms emerald, washing stations blue, the container roadmap amber,
-    // lanes cyan with amber flow; the recommended stations stay dark with cyan dashed edges
-    var NAVY = 0x0B1426, BLUE = 0x4D8DFF, CYAN = 0x22D3EE, AMBER = 0xFFB648;
-    var C = {
-      farm: 0x34D399,
-      grid: mixHex(NAVY, CYAN, 0.16),
-      pad: mixHex(NAVY, 0x060B18, 0.7),
-      solidTop: mixHex(BLUE, 0xFFFFFF, 0.18),
-      solidLit: BLUE,
-      solidShade: mixHex(BLUE, NAVY, 0.42),
-      solidEdge: 0xB9D3FF,
-      ghostTop: mixHex(NAVY, CYAN, 0.16),
-      ghostLit: mixHex(NAVY, CYAN, 0.1),
-      ghostShade: mixHex(NAVY, CYAN, 0.05),
-      ghostEdge: CYAN,
-      boxTop: mixHex(NAVY, AMBER, 0.26),
-      boxLit: mixHex(NAVY, AMBER, 0.17),
-      boxShade: mixHex(NAVY, AMBER, 0.09),
-      boxEdge: AMBER,
-      road: mixHex(NAVY, CYAN, 0.55),
-      accent: AMBER,
-      accentBright: 0xFFD08A
-    };
-
-    // Layout in world units; the flow runs along +x
-    var FARM = { x: -3.3, z: 0, rx: 1.55, rz: 1.72 };
-    var ST = { x: -0.75, w: 0.46, d: 0.5, h: 0.2, roof: 0.13, pitch: 0.62 };
-    var BOX = { x: 1.8, l: 0.62, w: 0.25, h: 0.26, gap: 0.025 };
-    var LANE_END = new THREE.Vector3(4.3, 0, 0.5);
-
-    var world = new THREE.Group();
-    scene.add(world);
-
-    function terrain(x, z) {
-      var dx = (x - FARM.x) / FARM.rx, dz = (z - FARM.z) / FARM.rz;
-      var fall = 1 - smoothstep(0.5, 1.08, Math.sqrt(dx * dx + dz * dz));
-      var hills = 0.5 + 0.5 * Math.sin(x * 2.1 + 0.8) * Math.cos(z * 1.7 - 0.3);
-      var ripple = 0.5 + 0.5 * Math.sin(x * 4.3 - z * 3.1 + 1.1);
-      return fall * (0.3 * hills + 0.08 * ripple);
+    var C = {}, baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.5, envMapIntensity: 0.32 });
+    function tone() {
+      var light = themeIsLight();
+      function c(d, l) { return new THREE.Color(light ? l : d); }
+      C.blue = c(0x1763F5, 0x0A55E0); C.hot = c(0xFF5F14, 0xFF5A0A); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A);
+      C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x2B313B, 0xB4BCC8); C.soil = c(0x23262B, 0xB9B4AA); C.leaf = c(0x4E9A6C, 0x3C8A5C); C.sea = c(0x10223F, 0x9DB9E6);
+      baseMat.color.copy(c(0x0B0C0E, 0xCFCFCD)); key.intensity = light ? 1.9 : 1.5;
     }
+    tone();
+    var X0 = -8.9, X1 = 8.9, base = new THREE.Mesh(kit.slab(X1 - X0, 6.6, 0.55), baseMat); base.receiveShadow = true; scene.add(base);
 
-    // Shared shaders
-    var dotUniforms = [];
-    function dotMaterial(color, size, rise) {
-      var u = {
-        uTime: { value: 0 }, uSize: { value: size }, uHalfHeight: { value: 300 }, uRise: { value: rise },
-        uColor: { value: srgb(THREE, color) }, uOpacity: { value: 1 }
-      };
-      dotUniforms.push(u);
-      return new THREE.ShaderMaterial({
-        uniforms: u, vertexShader: DOT_VERTEX, fragmentShader: DOT_FRAGMENT,
-        transparent: true, depthWrite: false
+    /* ----- The line, written once as a list of parts ----- */
+    var parts, rounds;
+    function block(x, z, w, h, d, col, y, k, ry) { var p = { x: x, y: (y || 0) + h / 2, z: z, w: w, h: h, d: d, ry: ry || 0, c: col, k: k || 0 }; parts.push(p); return p; }
+    function round(x, z, dia, h, col, y, wheel) { var p = { x: x, y: wheel ? y : (y || 0) + h / 2, z: z, w: dia, h: h, d: dia, ry: 0, c: col, wheel: wheel }; rounds.push(p); return p; }
+    function frame(x, z, w, h, d, col, y) { // an open frame: planned, not built
+      [-1, 1].forEach(function (s) {
+        [-1, 1].forEach(function (t) { block(x + s * w / 2, z + t * d / 2, 0.05, h, 0.05, col, y); });
+        block(x, z + s * d / 2, w, 0.05, 0.05, col, y + h); block(x + s * w / 2, z, 0.05, 0.05, d, col, y + h);
       });
     }
-    function faceMaterial(top, lit, shade, ribs) {
-      return new THREE.ShaderMaterial({
-        uniforms: {
-          uTop: { value: srgb(THREE, top) }, uLit: { value: srgb(THREE, lit) }, uShade: { value: srgb(THREE, shade) },
-          uOpacity: { value: 0 }, uRibs: { value: ribs || 0 }
-        },
-        vertexShader: FACE_VERTEX, fragmentShader: FACE_FRAGMENT,
-        transparent: true
-      });
-    }
-    function edges(geo, color, dashed, dash) {
-      var mat = dashed
-        ? new THREE.LineDashedMaterial({ color: color, dashSize: dash || 0.045, gapSize: (dash || 0.045) * 0.6, transparent: true, opacity: 0 })
-        : new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0 });
-      var lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), mat);
-      if (dashed) lines.computeLineDistances();
-      return lines;
-    }
-    function pad(w, d, x, z) {
-      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-        new THREE.MeshBasicMaterial({ color: C.pad, transparent: true, opacity: 0, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(x, 0.001, z);
-      world.add(m);
-      return m;
-    }
-
-    // Ground: a faint dot grid gives the model a floor and a sense of scale
-    var grid = [], gridDelay = [], gridShade = [], gridAlpha = [];
-    for (var gx = -5.6; gx <= 5.6; gx += 0.25) {
-      for (var gz = -2.25; gz <= 2.25; gz += 0.25) {
-        grid.push(gx, 0, gz);
-        gridDelay.push((gx + 5.6) / 11.2 * 0.5);
-        gridShade.push(1); gridAlpha.push(1);
+    var TERRACES = 5, FX = -6.75, FW = 3.5;
+    function station(x, z, built) {
+      block(x, z, 1.06, 0.07, 2.1, C.mark);
+      if (built) {
+        block(x, z - 0.38, 0.86, 0.62, 1.1, C.blue, 0.07, 2); block(x, z - 0.38, 0.96, 0.07, 1.2, C.pale, 0.69);
+        round(x - 0.22, z + 0.52, 0.36, 0.4, C.pale, 0.07); round(x + 0.22, z + 0.52, 0.36, 0.4, C.pale, 0.07);
+        block(x, z + 0.88, 0.8, 0.05, 0.2, C.blue, 0.09);
+      } else {
+        frame(x, z - 0.38, 0.86, 0.66, 1.1, C.hot, 0.07); block(x, z - 0.38, 0.72, 0.12, 0.96, C.hot, 0.07);
+        round(x - 0.22, z + 0.52, 0.36, 0.09, C.hot, 0.07); round(x + 0.22, z + 0.52, 0.36, 0.09, C.hot, 0.07);
       }
     }
-    var gridGeo = new THREE.BufferGeometry();
-    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3));
-    gridGeo.setAttribute('aDelay', new THREE.Float32BufferAttribute(gridDelay, 1));
-    gridGeo.setAttribute('aShade', new THREE.Float32BufferAttribute(gridShade, 1));
-    gridGeo.setAttribute('aAlpha', new THREE.Float32BufferAttribute(gridAlpha, 1));
-    world.add(new THREE.Points(gridGeo, dotMaterial(C.grid, 0.016, 0)));
-
-    // 2,000 smallholder farms: evenly spaced dots (Poisson disc) over rolling hills
-    function placeFarms(count) {
-      var minD = 0.048, pts = [];
-      for (var attempt = 0; attempt < 6 && pts.length < count; attempt++) {
-        pts = [];
-        var cell = minD / Math.SQRT2, cells = {}, tries = 0;
-        while (pts.length < count && tries < count * 60) {
-          tries++;
-          var a = rand() * Math.PI * 2, rr = Math.sqrt(rand());
-          var edge = 1 + 0.1 * Math.sin(a * 5 + 1.3) + 0.05 * Math.sin(a * 9 + 0.4);
-          var x = FARM.x + Math.cos(a) * rr * FARM.rx * edge;
-          var z = FARM.z + Math.sin(a) * rr * FARM.rz * edge;
-          var cx = Math.floor(x / cell), cz = Math.floor(z / cell), ok = true;
-          for (var i = -2; i <= 2 && ok; i++) {
-            for (var j = -2; j <= 2 && ok; j++) {
-              var q = cells[(cx + i) + ',' + (cz + j)];
-              if (q && (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z) < minD * minD) ok = false;
-            }
-          }
-          if (!ok) continue;
-          var pt = [x, z];
-          cells[cx + ',' + cz] = pt;
-          pts.push(pt);
-        }
-        minD *= 0.88;
-      }
-      return pts.slice(0, count);
+    // Lorries run the road in front, from the farms to the quay, and start again
+    var ROAD = 2.72, FROM = -8.4, SPAN = 13.6;
+    function lorry(offset) {
+      function part(p, u) { p.live = function (o, t) { var s = ((offset + t * 0.045) % 1 + 1) % 1, e = smoothstep(0, 0.05, s) * smoothstep(1, 0.95, s); o.x = FROM + s * SPAN + u * e; o.y = p.y * e; o.w = p.w * e; o.h = p.h * e; o.d = p.d * e; }; p.at = -9; }
+      part(block(0, ROAD, 0.86, 0.38, 0.36, C.pale, 0.13, 2), -0.12); part(block(0, ROAD, 0.24, 0.32, 0.34, C.steel, 0.09), 0.46); part(block(0, ROAD, 0.05, 0.12, 0.28, C.dark, 0.24), 0.57);
+      [-1, 1].forEach(function (v) { [-0.36, 0.38].forEach(function (u) { part(round(0, ROAD + v * 0.16, 0.14, 0.06, C.dark, 0.08, true), u); }); });
     }
-    var farmPts = placeFarms(ROADMAP.farms);
-    var farmPos = [], farmDelay = [], farmShade = [], farmAlpha = [];
-    farmPts.forEach(function (p) {
-      farmPos.push(p[0], terrain(p[0], p[1]) + 0.012, p[1]);
-      farmDelay.push(0.05 + (p[0] - (FARM.x - FARM.rx)) / (FARM.rx * 2) * 0.75 + rand() * 0.25);
-      farmShade.push(0.72 + rand() * 0.28);
-      farmAlpha.push(1);
-    });
-    var farmGeo = new THREE.BufferGeometry();
-    farmGeo.setAttribute('position', new THREE.Float32BufferAttribute(farmPos, 3));
-    farmGeo.setAttribute('aDelay', new THREE.Float32BufferAttribute(farmDelay, 1));
-    farmGeo.setAttribute('aShade', new THREE.Float32BufferAttribute(farmShade, 1));
-    farmGeo.setAttribute('aAlpha', new THREE.Float32BufferAttribute(farmAlpha, 1));
-    world.add(new THREE.Points(farmGeo, dotMaterial(C.farm, 0.03, 0.22)));
-
-    // 3D topographic contour mesh grounding the smallholder highlands
-    var hillGeo = new THREE.PlaneGeometry(FARM.rx * 2.25, FARM.rz * 2.25, 32, 32);
-    hillGeo.rotateX(-Math.PI / 2);
-    var hillPos = hillGeo.attributes.position;
-    for (var hi = 0; hi < hillPos.count; hi++) {
-      var hx = hillPos.getX(hi) + FARM.x;
-      var hz = hillPos.getZ(hi) + FARM.z;
-      hillPos.setXYZ(hi, hx, terrain(hx, hz) * 0.94, hz);
+    function write() {
+      parts = []; rounds = [];
+      for (var t = 0; t < TERRACES; t++) block(FX, -2.55 + t * 1.02, FW, 0.16 + (TERRACES - 1 - t) * 0.3, 1.02, C.soil);
+      for (var i = 0; i < ROADMAP.stationsRecommended; i++) station(-3.95 + i * 1.3, -1.75, false);
+      for (i = 0; i < ROADMAP.stationsNow; i++) station(-3.95 + i * 1.3, 0.72, true);
+      // Hulling and the cupping lab
+      block(1.25, -0.5, 1.9, 0.07, 3.2, C.mark); frame(1.25, -1.05, 1.5, 1.35, 1.7, C.hot, 0.07); block(1.25, -1.05, 1.34, 0.3, 1.54, C.hot, 0.07);
+      frame(1.25, 0.6, 1.5, 0.75, 0.8, C.hot, 0.07); block(1.25, 0.6, 1.34, 0.12, 0.66, C.hot, 0.07);
+      // Twenty containers: five rows, two long, two high
+      block(4.15, -0.5, 3.2, 0.04, 3.9, C.mark);
+      for (i = 0; i < ROADMAP.containers; i++) { var r = i % 5, l = Math.floor(i / 10), c = Math.floor(i / 5) % 2; block(4.15 + (c - 0.5) * 1.46, -1.95 + r * 0.72, 1.4, 0.56, 0.6, C.hot, 0.04 + l * 0.575, 2); }
+      // The quay, a gantry and the ship for the EU
+      block(7.35, 0, 3.0, 0.03, 6.5, C.sea); block(5.98, 0, 0.16, 0.1, 6.4, C.frame);
+      [-1.35, 0.75].forEach(function (z) { block(5.98, z, 0.1, 2.0, 0.1, C.frame); block(6.0, z, 0.1, 0.1, 0.1, C.frame, 1.9); });
+      block(5.98, -0.3, 0.1, 0.1, 2.2, C.frame, 2.0); block(6.95, -0.3, 2.5, 0.12, 0.16, C.frame, 2.08);
+      block(7.2, -0.3, 0.26, 0.1, 0.26, C.dark, 1.98).live = function (o, q) { o.x = 7.0 + Math.sin(q * 0.5) * 0.62; };
+      block(7.55, 0.05, 1.12, 0.52, 4.2, C.pale, 0.05); block(7.55, 2.15, 0.79, 0.52, 0.79, C.pale, 0.05, 0, Math.PI / 4); block(7.55, 0.05, 1.14, 0.12, 4.22, C.dark, 0.03);
+      block(7.55, -1.65, 0.96, 0.75, 0.6, C.pale, 0.57); block(7.55, -1.34, 0.8, 0.14, 0.04, C.dark, 1.04); round(7.55, -1.85, 0.24, 0.35, C.blue, 1.3);
+      for (i = 0; i < 6; i++) block(7.55 + (i % 2 - 0.5) * 0.5, -0.85 + Math.floor(i / 2) * 0.92, 0.46, 0.34, 0.84, i % 2 ? C.steel : C.blue, 0.57, 2);
+      block((X0 + 5.9) / 2, ROAD, 5.9 - X0 - 0.3, 0.02, 0.66, C.mark);
+      for (i = 0; i < 24; i++) block(-8.4 + i * 0.6, ROAD, 0.26, 0.01, 0.025, C.frame, 0.02);
+      lorry(0.05); lorry(0.30); lorry(0.55); lorry(0.80);
     }
-    hillPos.needsUpdate = true;
-    world.add(new THREE.Mesh(hillGeo, new THREE.MeshBasicMaterial({
-      color: C.farm, wireframe: true, transparent: true, opacity: 0.11, depthWrite: false
-    })));
+    write();
 
-    // Washing stations: one row across the flow. The three nearest are in place (solid);
-    // the three beyond are the recommended expansion (dashed outline).
-    var bodyGeo = new THREE.BoxGeometry(ST.w, ST.h, ST.d);
-    bodyGeo.translate(0, ST.h / 2, 0);
-    var roofShape = new THREE.Shape();
-    roofShape.moveTo(-ST.w / 2 - 0.02, 0);
-    roofShape.lineTo(ST.w / 2 + 0.02, 0);
-    roofShape.lineTo(0, ST.roof);
-    roofShape.lineTo(-ST.w / 2 - 0.02, 0);
-    var roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: ST.d + 0.04, bevelEnabled: false });
-    roofGeo.translate(0, ST.h, -(ST.d + 0.04) / 2);
-    var siloGeo = new THREE.CylinderGeometry(0.064, 0.068, ST.h * 1.32, 16);
-    siloGeo.translate(ST.w / 2 + 0.09, (ST.h * 1.32) / 2, -ST.d * 0.22);
-    var hopperGeo = new THREE.ConeGeometry(0.072, 0.065, 16);
-    hopperGeo.translate(ST.w / 2 + 0.09, ST.h * 1.32 + 0.032, -ST.d * 0.22);
+    function mesh(geo, mat, n) {
+      var m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
+    }
+    var blocks = mesh(kit.block(), kit.blockPaint(), parts.length), discs = mesh(kit.disc(), kit.paint(), rounds.length);
+    blocks.geometry.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array(parts.map(function (p) { return p.k; })), 1));
+    // Two thousand coffee plants in rows along the terraces, one for each farm
+    var leaf = new THREE.IcosahedronGeometry(0.5, 0), plants = mesh(leaf, new THREE.MeshStandardMaterial({ roughness: 0.8, envMapIntensity: 0.4, flatShading: true }), ROADMAP.farms);
+    var plant = [], PER = 50, ROWS = 8;
+    for (var i = 0; i < ROADMAP.farms; i++) {
+      var t = Math.floor(i / 400), row = Math.floor(i % 400 / PER), n = i % PER;
+      plant.push({ x: FX - FW / 2 + 0.09 + (n + 0.5) / PER * (FW - 0.18) + (rand() - 0.5) * 0.012, y: 0.16 + (TERRACES - 1 - t) * 0.3, z: -2.55 + t * 1.02 - 0.51 + (row + 0.7) / (ROWS + 0.4) * 1.02, s: 0.085 + rand() * 0.035, v: 0.75 + rand() * 0.5 });
+    }
+    var mat = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
+    var WHEEL = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), FLAT = new THREE.Quaternion();
+    function colours() {
+      parts.forEach(function (p, i) { blocks.setColorAt(i, p.c); }); rounds.forEach(function (p, i) { discs.setColorAt(i, p.c); });
+      plant.forEach(function (p, i) { plants.setColorAt(i, tint.copy(C.leaf).multiplyScalar(p.v)); });
+      [blocks, discs, plants].forEach(function (m) { m.instanceColor.needsUpdate = true; });
+    }
+    colours();
 
-    var stations = [];
-    var total = ROADMAP.stationsNow + ROADMAP.stationsRecommended;
-    for (var s = 0; s < total; s++) {
-      var recommended = s < ROADMAP.stationsRecommended;
-      var sz = (s - (total - 1) / 2) * ST.pitch;
-      var g = new THREE.Group();
-      g.position.set(ST.x, 0, sz);
-      var mat = recommended
-        ? faceMaterial(C.ghostTop, C.ghostLit, C.ghostShade)
-        : faceMaterial(C.solidTop, C.solidLit, C.solidShade);
-      var edgeCol = recommended ? C.ghostEdge : C.solidEdge;
-      var lines = [
-        edges(bodyGeo, edgeCol, recommended),
-        edges(roofGeo, edgeCol, recommended),
-        edges(siloGeo, edgeCol, recommended),
-        edges(hopperGeo, edgeCol, recommended)
-      ];
-      g.add(new THREE.Mesh(bodyGeo, mat), new THREE.Mesh(roofGeo, mat), new THREE.Mesh(siloGeo, mat), new THREE.Mesh(hopperGeo, mat), lines[0], lines[1], lines[2], lines[3]);
-      world.add(g);
-      stations.push({
-        group: g, mat: mat, lines: lines, recommended: recommended, z: sz,
-        pad: pad(ST.w + 0.16, ST.d + 0.16, ST.x, sz),
-        appear: recommended ? 1.4 + (ROADMAP.stationsRecommended - 1 - s) * 0.12 : 0.9 + (s - ROADMAP.stationsRecommended) * 0.12
+    /* ----- Building: a wave runs from the farms to the ship ----- */
+    var LENGTH = 3.4, clock = 0, built = 0, playing = false, laid = false, o = {};
+    function rise(x, extra) { var t = clamp((built - (x - X0) / (X1 - X0) * (LENGTH - 1.1) - (extra || 0)) / 0.9, 0, 1); return 1 - Math.pow(1 - t, 4); }
+    function lay(m, list) {
+      list.forEach(function (p, i) {
+        if (laid && !p.live) return;
+        o.x = p.x; o.y = p.y; o.z = p.z; o.w = p.w; o.h = p.h; o.d = p.d;
+        if (p.live) p.live(o, clock);
+        var k = rise(p.at === undefined ? p.x : 5, Math.min(0.2, p.y * 0.12));
+        pos.set(o.x, o.y * k + (1 - k) * 0.9 * (k > 0 ? 1 : 0), o.z); size.set(Math.max(1e-4, o.w * k), Math.max(1e-4, o.h * k), Math.max(1e-4, o.d * k));
+        m.setMatrixAt(i, mat.compose(pos, p.wheel ? WHEEL : p.ry ? q.setFromEuler(e.set(0, p.ry, 0)) : FLAT, size));
       });
+      m.instanceMatrix.needsUpdate = true;
     }
-    var nowStations = stations.filter(function (st) { return !st.recommended; });
-
-    // Export containers on the roadmap: 20, stacked 2 long × 5 wide × 2 high, dropped in one by one
-    var boxGeo = new THREE.BoxGeometry(BOX.l, BOX.h, BOX.w);
-    var containers = [];
-    var stackPad = pad(BOX.l * 2 + BOX.gap + 0.2, (BOX.w + BOX.gap) * 5 + 0.2, BOX.x, 0);
-    for (var c = 0; c < ROADMAP.containers; c++) {
-      var layer = Math.floor(c / 10), rest = c % 10;
-      var col = rest % 2, row = Math.floor(rest / 2);
-      var mesh = new THREE.Mesh(boxGeo, faceMaterial(C.boxTop, C.boxLit, C.boxShade, 14));
-      var outline = edges(boxGeo, C.boxEdge, true, 0.07);
-      var box = new THREE.Group();
-      box.add(mesh, outline);
-      box.position.set(
-        BOX.x + (col - 0.5) * (BOX.l + BOX.gap),
-        BOX.h / 2 + layer * (BOX.h + 0.01),
-        (row - 2) * (BOX.w + BOX.gap)
-      );
-      world.add(box);
-      containers.push({ group: box, mesh: mesh, outline: outline, y: box.position.y, appear: 1.75 + c * 0.055 });
+    function layPlants() {
+      if (laid) return;
+      plant.forEach(function (p, i) { var k = rise(p.x, 0.25); pos.set(p.x, p.y + p.s * 0.55 * k, p.z); size.set(p.s * k + 1e-4, p.s * 1.35 * k + 1e-4, p.s * k + 1e-4); plants.setMatrixAt(i, mat.compose(pos, FLAT, size)); });
+      plants.instanceMatrix.needsUpdate = true;
     }
 
-    // Roads: stations to the stack, and the export lane out toward the EU market
-    var pathMats = [];
-    function road(points, radius, base, fadeEnd, delay) {
-      var curve = new THREE.CatmullRomCurve3(points);
-      var mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: srgb(THREE, C.road) }, uHot: { value: srgb(THREE, C.accent) },
-          uDraw: { value: 0 }, uHead: { value: -1 }, uTail: { value: 0.2 }, uBase: { value: base },
-          uFadeEnd: { value: fadeEnd }
-        },
-        vertexShader: PATH_VERTEX, fragmentShader: PATH_FRAGMENT,
-        transparent: true, depthWrite: false
-      });
-      world.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, radius, 5, false), mat));
-      pathMats.push({ mat: mat, delay: delay });
-      return curve;
-    }
-    var stackIn = BOX.x - BOX.l - 0.08;
-    var roads = nowStations.map(function (st, i) {
-      return road([
-        new THREE.Vector3(ST.x + ST.w / 2 + 0.04, 0.012, st.z),
-        new THREE.Vector3(lerp(ST.x, stackIn, 0.5), 0.012, st.z * 0.55),
-        new THREE.Vector3(stackIn, 0.012, st.z * 0.22)
-      ], 0.0045, 0.75, 0, 2.3 + i * 0.1);
-    });
-    var lane = road([
-      new THREE.Vector3(BOX.x + BOX.l + 0.08, 0.012, 0),
-      new THREE.Vector3(3.15, 0.012, 0.1),
-      new THREE.Vector3(3.75, 0.012, 0.3),
-      LANE_END.clone().setY(0.012)
-    ], 0.006, 0.85, 0, 2.5);
-
-    // The EU market marker matches the globe's: an amber dot with a pulsing ring at the end of the lane
-    var euDot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12),
-      new THREE.MeshBasicMaterial({ color: C.accent, transparent: true, opacity: 0 }));
-    var euAt = LANE_END;
-    euDot.position.set(euAt.x, 0.04, euAt.z);
-    var euRing = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.075, 40),
-      new THREE.MeshBasicMaterial({ color: C.accent, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    euRing.rotation.x = -Math.PI / 2;
-    euRing.position.set(euAt.x, 0.004, euAt.z);
-    world.add(euDot, euRing);
-
-    // Architectural 3D EU customs port arch and berth slab framing the market endpoint
-    var archMat = new THREE.LineBasicMaterial({ color: C.ghostEdge, transparent: true, opacity: 0.42 });
-    var archPillar = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.055, 0.34, 0.055));
-    [-0.18, 0.18].forEach(function (dz) {
-      var pLine = new THREE.LineSegments(archPillar, archMat);
-      pLine.position.set(euAt.x, 0.17, euAt.z + dz);
-      world.add(pLine);
-    });
-    var archBeam = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.08, 0.045, 0.46)), archMat);
-    archBeam.position.set(euAt.x, 0.36, euAt.z);
-    var berth = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.015, 0.56),
-      new THREE.MeshBasicMaterial({ color: mixHex(NAVY, CYAN, 0.22), transparent: true, opacity: 0.45 })
-    );
-    berth.position.set(euAt.x, 0.007, euAt.z);
-    world.add(archBeam, berth);
-
-    // Stylized 3D export cargo vessel docked beside the EU port arch
-    var vessel = new THREE.Group();
-    vessel.position.set(euAt.x + 0.44, 0, euAt.z);
-    var hullGeo = new THREE.BoxGeometry(0.56, 0.09, 0.22);
-    var deckGeo = new THREE.BoxGeometry(0.14, 0.14, 0.18);
-    var cargoGeo = new THREE.BoxGeometry(0.32, 0.075, 0.16);
-    var vMat = faceMaterial(C.ghostTop, C.ghostLit, C.ghostShade, 10);
-    vMat.uniforms.uOpacity.value = 0.85;
-    var hull = new THREE.Mesh(hullGeo, vMat);
-    hull.position.set(0, 0.045, 0);
-    hull.add(new THREE.LineSegments(new THREE.EdgesGeometry(hullGeo, 20), archMat));
-    var bridge = new THREE.Mesh(deckGeo, vMat);
-    bridge.position.set(0.18, 0.16, 0);
-    bridge.add(new THREE.LineSegments(new THREE.EdgesGeometry(deckGeo, 20), archMat));
-    var deckCargo = new THREE.Mesh(cargoGeo, vMat);
-    deckCargo.position.set(-0.07, 0.125, 0);
-    deckCargo.add(new THREE.LineSegments(new THREE.EdgesGeometry(cargoGeo, 20), archMat));
-    vessel.add(hull, bridge, deckCargo);
-    world.add(vessel);
-
-    // Flow: amber dots from individual farms into the stations in place, on to the stack, then out to market
-    var FARM_FLOW = 44, ROAD_FLOW = 3, LANE_FLOW = 6;
-    var flow = [];
-    function respawn(f) {
-      var i = Math.floor(rand() * farmPts.length);
-      var fx = farmPts[i][0], fz = farmPts[i][1];
-      var best = nowStations[0];
-      nowStations.forEach(function (st) { if (Math.abs(st.z - fz) < Math.abs(best.z - fz)) best = st; });
-      f.from.set(fx, terrain(fx, fz) + 0.03, fz);
-      f.to.set(ST.x - ST.w / 2 - 0.05, 0.06, best.z + (rand() - 0.5) * 0.24);
-      f.u = 0;
-      f.rate = (0.45 + rand() * 0.25) / Math.max(0.5, f.from.distanceTo(f.to));
-    }
-    for (var fi = 0; fi < FARM_FLOW; fi++) {
-      var f = { kind: 'farm', from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0, rate: 0.2 };
-      respawn(f);
-      f.u = rand();
-      flow.push(f);
-    }
-    roads.forEach(function (curve) {
-      for (var r = 0; r < ROAD_FLOW; r++) flow.push({ kind: 'path', curve: curve, u: r / ROAD_FLOW, rate: 0.22 });
-    });
-    for (var li = 0; li < LANE_FLOW; li++) flow.push({ kind: 'path', curve: lane, u: li / LANE_FLOW, rate: 0.16, fade: true });
-
-    var flowPos = new Float32Array(flow.length * 3);
-    var flowAlpha = new Float32Array(flow.length);
-    var flowGeo = new THREE.BufferGeometry();
-    flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos, 3));
-    flowGeo.setAttribute('aAlpha', new THREE.BufferAttribute(flowAlpha, 1));
-    flowGeo.setAttribute('aDelay', new THREE.Float32BufferAttribute(new Array(flow.length).fill(0), 1));
-    flowGeo.setAttribute('aShade', new THREE.Float32BufferAttribute(flow.map(function (_, i) { return i % 4 ? 1 : 1.12; }), 1));
-    var flowMat = dotMaterial(C.accent, 0.055, 0);
-    var flowPoints = new THREE.Points(flowGeo, flowMat);
-    flowPoints.frustumCulled = false;
-    world.add(flowPoints);
-    var tmpV = new THREE.Vector3();
-
-    function placeFlow(dt, moving) {
-      flow.forEach(function (f, i) {
-        if (moving) {
-          f.u += dt * f.rate;
-          if (f.u >= 1) { if (f.kind === 'farm') respawn(f); else f.u -= 1; }
-        }
-        var a;
-        if (f.kind === 'farm') {
-          tmpV.lerpVectors(f.from, f.to, f.u);
-          tmpV.y = lerp(f.from.y, f.to.y, f.u) + 0.1 * Math.sin(Math.PI * f.u);
-          a = smoothstep(0, 0.12, f.u) * (1 - smoothstep(0.88, 1, f.u));
-        } else {
-          f.curve.getPointAt(f.u, tmpV);
-          tmpV.y += 0.035;
-          a = smoothstep(0, 0.1, f.u) * (1 - smoothstep(f.fade ? 0.7 : 0.9, f.fade ? 0.95 : 1, f.u));
-        }
-        flowPos[i * 3] = tmpV.x; flowPos[i * 3 + 1] = tmpV.y; flowPos[i * 3 + 2] = tmpV.z;
-        flowAlpha[i] = a;
-      });
-      flowGeo.attributes.position.needsUpdate = true;
-      flowGeo.attributes.aAlpha.needsUpdate = true;
-    }
-
-    // Labels: anchored above each part of the model
-    var labelDefs = [
-      { text: '2,000 smallholder farms', at: new THREE.Vector3(FARM.x + 0.1, 0.5, FARM.z - 0.25), show: 1.0 },
-      { text: '3 washing stations', at: new THREE.Vector3(ST.x, 0.5, nowStations[1].z), show: 1.5 },
-      { text: '3 more recommended', at: new THREE.Vector3(ST.x, 0.5, stations[1].z), show: 1.9 },
-      { text: 'Roadmap: 20 containers (384 MT) a year', at: new THREE.Vector3(BOX.x, 0.78, 0), show: 2.8 },
-      { text: 'EU market', at: new THREE.Vector3(euAt.x, 0.14, euAt.z), show: 3.0 }
+    /* ----- Labels ----- */
+    var defs = [
+      { text: '2,000 smallholder farms', at: [FX, 1.62, -2.3] }, { text: '3 more recommended', at: [-2.65, 1.0, -2.1], hot: 1 }, { text: '3 washing stations', at: [-2.65, 0, 3.25], below: 1 },
+      { text: 'Hulling and cupping lab', at: [1.35, 1.5, -1.0], hot: 1 }, { text: '20 containers (384 MT) a year', at: [4.15, 0, 3.25], below: 1, hot: 1 }, { text: 'EU market', at: [7.55, 2.35, -0.4] }
     ];
-    var labels = makeLabels(host.querySelector('[data-roadmap-labels]'), 'roadmap__label',
-      labelDefs.map(function (d) { return d.text; }));
+    var labels = makeLabels(host.querySelector('[data-roadmap-labels]'), 'roadmap__label', defs.map(function (d) { return d.text; }));
+    labels.forEach(function (l, i) { if (defs[i].hot) l.el.classList.add('roadmap__label--plan'); l.at = new THREE.Vector3().fromArray(defs[i].at); });
+    var narrow = false, v = new THREE.Vector3();
+    stage.onResize = function (w) { narrow = w < 760; measureLabels(labels); };
 
-    // Camera: a three-quarter view, framed to fit the panel's shape. Wide panels look across the
-    // flow; tall ones look down it, so farms sit at the back and the stack in front.
-    var view = { az: 0, el: 0, dist: 10, target: new THREE.Vector3() };
-    // Points that must stay in frame: the field's outline, every building's footprint, the stack,
-    // the market marker and the label anchors
-    var fitPoints = [];
-    (function () {
-      for (var a = 0; a < Math.PI * 2; a += Math.PI / 16) {
-        var edge = 1 + 0.1 * Math.sin(a * 5 + 1.3) + 0.05 * Math.sin(a * 9 + 0.4);
-        fitPoints.push(new THREE.Vector3(FARM.x + Math.cos(a) * FARM.rx * edge, 0, FARM.z + Math.sin(a) * FARM.rz * edge));
-      }
-      stations.forEach(function (st) {
-        [-1, 1].forEach(function (sx) {
-          [-1, 1].forEach(function (sz) {
-            fitPoints.push(new THREE.Vector3(ST.x + sx * (ST.w / 2 + 0.08), 0, st.z + sz * (ST.d / 2 + 0.08)));
-          });
-        });
-      });
-      [BOX.x - BOX.l - 0.05, BOX.x + BOX.l + 0.05].forEach(function (x) {
-        [0, BOX.h * 2 + 0.01].forEach(function (y) {
-          [-0.7, 0.7].forEach(function (z) { fitPoints.push(new THREE.Vector3(x, y, z)); });
-        });
-      });
-      fitPoints.push(new THREE.Vector3(euAt.x + 0.12, 0, euAt.z), new THREE.Vector3(euAt.x, 0, euAt.z + 0.12));
-    })();
-    function frameView(aspect) {
-      var t = clamp((aspect - 0.85) / (2 - 0.85), 0, 1);
-      var az = lerp(64, 34, t) * DEG, el = lerp(44, 37, t) * DEG;
-      var pts = fitPoints.concat(labelDefs.map(function (d) { return d.at; }));
-      var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-      var target = new THREE.Vector3(0, 0.15, 0), dist = 11, v = new THREE.Vector3();
-      var right = new THREE.Vector3(), up = new THREE.Vector3();
-      // Labels sit above their anchors, so reserve about 34px at the top of the frame
-      var top = 1 - 34 / (stage.height / 2), bottom = -0.92, side = 0.94;
-      for (var it = 0; it < 10; it++) {
-        camera.position.copy(target).addScaledVector(dir, dist);
-        camera.lookAt(target);
-        camera.updateMatrixWorld();
-        var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        pts.forEach(function (p) {
-          v.copy(p).project(camera);
-          minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
-          minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
-        });
-        var halfH = dist * Math.tan(camera.fov * DEG / 2), halfW = halfH * camera.aspect;
-        right.setFromMatrixColumn(camera.matrixWorld, 0);
-        up.setFromMatrixColumn(camera.matrixWorld, 1);
-        target.addScaledVector(right, (minX + maxX) / 2 * halfW);
-        target.addScaledVector(up, ((minY + maxY) / 2 - (top + bottom) / 2) * halfH);
-        dist *= Math.max((maxX - minX) / 2 / side, (maxY - minY) / (top - bottom));
-      }
-      view.az = az; view.el = el; view.dist = dist; view.target.copy(target);
-    }
-
-    stage.onResize = function (w, h) {
-      frameView(w / h);
-      var halfHeight = h * stage.pixelRatio / 2;
-      dotUniforms.forEach(function (u) { u.uHalfHeight.value = halfHeight; });
-      measureLabels(labels);
-    };
-
-    // Drag to turn the model; it eases back to its framed view after a pause.
-    // A mouse over the model makes it lean slightly toward the pointer.
-    var turn = dragToTurn(host, stage, { az: 0.6, down: -0.2, up: 0.32 });
-
-    // The intro starts once a third of the model is in view
-    var playing = false, clock = 0;
-    if ('IntersectionObserver' in window) {
-      var seen = new IntersectionObserver(function (entries) {
-        if (entries[0].intersectionRatio >= 0.3) { playing = true; seen.disconnect(); stage.requestRender(); }
-      }, { threshold: [0, 0.3, 0.6] });
-      seen.observe(host);
-    } else {
-      playing = true;
-    }
-
-    stage.animating = function () { return !reducedMotion() || turn.moving(); };
-
-    var dir = new THREE.Vector3();
+    var turn = dragToTurn(host, stage, { az: 0.55, down: -0.2, up: 0.4 }), travel = 0, eased = 0;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { if (es[es.length - 1].isIntersecting) { playing = true; stage.requestRender(); } }, { threshold: 0.3 }).observe(host); else playing = true;
+    onScroll(function (vh) { // on a phone the camera follows the line while the model crosses the screen
+      if (!narrow) return null;
+      var r = host.parentElement.getBoundingClientRect(); if (r.top > vh || r.bottom < 0) return null;
+      travel = smoothstep(vh * 0.62, -vh * 0.05, r.top); stage.requestRender();
+      return null;
+    });
     stage.update = function (dt) {
       var still = reducedMotion();
-      if (still) clock = Math.max(clock, 60);
-      else if (playing) clock += dt;
-      var t = clock;
-
-      dotUniforms.forEach(function (u) { u.uTime.value = t; });
-
-      stations.forEach(function (st) {
-        var k = clamp((t - st.appear) / 0.6, 0, 1);
-        var e = easeOutBack(k);
-        st.group.scale.y = st.recommended ? 1 : Math.max(0.05, lerp(0.15, 1, e));
-        st.group.position.y = st.recommended ? (1 - easeOut(k)) * 0.08 : 0;
-        st.mat.uniforms.uOpacity.value = smoothstep(0, 0.45, k);
-        st.lines.forEach(function (l) { l.material.opacity = smoothstep(0.1, 0.7, k) * (st.recommended ? 0.95 : 0.9); });
-        st.pad.material.opacity = smoothstep(0, 0.6, k);
-        if (k >= 1) st.mat.transparent = false;
-      });
-
-      stackPad.material.opacity = smoothstep(1.6, 2.2, t);
-      containers.forEach(function (ct) {
-        var k = clamp((t - ct.appear) / 0.55, 0, 1);
-        ct.group.position.y = ct.y + (1 - easeOut(k)) * 0.7;
-        var a = smoothstep(0, 0.35, k);
-        ct.mesh.material.uniforms.uOpacity.value = a;
-        ct.outline.material.opacity = a * 0.95;
-        if (k >= 1) ct.mesh.material.transparent = false;
-      });
-
-      pathMats.forEach(function (p) { p.mat.uniforms.uDraw.value = easeInOut(clamp((t - p.delay) / 0.9, 0, 1)); });
-
-      var markerIn = clamp((t - 2.9) / 0.5, 0, 1);
-      euDot.material.opacity = smoothstep(0, 0.4, markerIn);
-      euDot.scale.setScalar(0.55 + 0.45 * easeOutBack(markerIn));
-      var pulse = still ? 0.5 : (Math.sin(t * 2.2) + 1) / 2;
-      euRing.scale.setScalar(1 + pulse * 0.9);
-      euRing.material.opacity = (0.65 - pulse * 0.45) * markerIn;
-
-      flowMat.uniforms.uOpacity.value = smoothstep(2.4, 3.2, t);
-      placeFlow(dt, !still && t > 2.4);
-
-      // Camera: framed view, plus a slow sway, the pointer lean and any drag offset
-      turn.step(dt, still);
-      var sway = still ? 0 : 1;
-      var az = view.az + turn.az + turn.leanX * 0.035 + sway * 0.03 * Math.sin(t * 0.23);
-      var el = clamp(view.el + turn.el + turn.leanY * 0.02 + sway * 0.012 * Math.sin(t * 0.17), 8 * DEG, 70 * DEG);
-      var dolly = 1 + 0.14 * (1 - easeOut(clamp(t / 2.8, 0, 1)));
-      dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-      camera.position.copy(view.target).addScaledVector(dir, view.dist * dolly);
-      camera.lookAt(view.target);
+      if (still) built = LENGTH + 1; else if (playing) { built += dt; clock += dt; }
+      lay(blocks, parts); lay(discs, rounds); layPlants();
+      laid = built > LENGTH + 0.6;
+      turn.step(dt, still); eased += (travel - eased) * (still ? 1 : 1 - Math.exp(-dt * 6));
+      var az = 0.30 + turn.az + (still ? 0 : Math.sin(clock * 0.2) * 0.035 + turn.leanX * 0.05), el = 0.52 + turn.el + (still ? 0 : turn.leanY * 0.03);
+      var cx = narrow ? lerp(-5.3, 5.6, eased) : 0, asp = camera.aspect, dist = narrow ? 24 / Math.max(0.8, asp) : Math.max(25, 58 / asp);
+      camera.position.set(cx + Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(cx, 0.35, 0);
     };
-
-    var placed = [];
     stage.afterRender = function () {
       var w = stage.width, h = stage.height;
-      placed.length = 0;
-      labelDefs.forEach(function (d, i) {
-        var l = labels[i];
-        // Measured again as it appears: the page's typeface may have arrived after the scene was built
-        if (!l.fit && clock >= d.show) { l.fit = true; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
-        tmpV.copy(d.at).project(camera);
-        var sx = (tmpV.x * 0.5 + 0.5) * w;
-        var sy = (-tmpV.y * 0.5 + 0.5) * h;
-        var x = clamp(sx - l.w / 2, 10, w - l.w - 10);
-        var y = sy - l.h - 10;
-        // Nudge a label up if it would cover one already placed
-        for (var n = 0; n < placed.length; n++) {
-          var o = placed[n];
-          if (x < o.x + o.w + 4 && x + l.w + 4 > o.x && y < o.y + o.h + 4 && y + l.h + 4 > o.y) y = o.y - l.h - 6;
-        }
-        y = clamp(y, 4, h - l.h - 4);
-        placed.push({ x: x, y: y, w: l.w, h: l.h });
-        setLabel(l, x, y, clock >= d.show);
+      // Nearest the middle first; a label with no room beside those already placed waits its turn
+      var placed = [];
+      labels.map(function (l, i) {
+        v.copy(l.at).project(camera);
+        var x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+        return { l: l, x: x, on: rise(l.at.x, 0.7) > 0.4 && x > 30 && x < w - 30, left: clamp(x - l.w / 2, 8, w - l.w - 8), top: clamp(defs[i].below ? y : y - l.h, 8, h - l.h - 8) };
+      }).sort(function (a, b) { return Math.abs(a.x - w / 2) - Math.abs(b.x - w / 2); }).forEach(function (p) {
+        var free = p.on && !placed.some(function (q) { return p.left < q.left + q.l.w + 4 && q.left < p.left + p.l.w + 4 && p.top < q.top + q.l.h + 3 && q.top < p.top + p.l.h + 3; });
+        if (free) placed.push(p);
+        setLabel(p.l, p.left, p.top, free);
       });
     };
-
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measureLabels(labels); stage.requestRender(); });
+    stage.animating = function () { return !reducedMotion() || turn.moving(); };
     stage.resize();
+    window.addEventListener('themechange', function () { tone(); write(); laid = false; colours(); stage.requestRender(); });
     host.classList.add('is-ready');
     stage.requestRender();
   }
@@ -4554,7 +4189,9 @@
       var role = list.closest('.role'), box = document.createElement('div');
       box.className = 'field'; box.setAttribute('aria-hidden', 'true');
       box.innerHTML = '<div class="field__hold"><div class="field__view"><canvas class="field__still"></canvas></div><p class="field__key"></p></div>';
-      list.parentNode.insertBefore(box, list);
+      // The pair shares a wrapper, so on phones the model stays pinned for its own results and no further
+      var pair = document.createElement('div'); pair.className = 'field-pair';
+      list.parentNode.insertBefore(pair, list); pair.appendChild(box); pair.appendChild(list);
       role.classList.add('has-field');
       return { list: list, rows: Array.prototype.slice.call(list.querySelectorAll('[data-scene]')), view: box.querySelector('.field__view'), still: box.querySelector('canvas'), key: box.querySelector('p'), row: -1 };
     });
@@ -4605,27 +4242,8 @@
     window.addEventListener('motionchange', function () { show(true); });
   }
 
-  function buildOperations(host) {
-    var THREE = window.THREE;
-    var stage = createStage(host, 26, { ratio: 1.75, minRatio: 1.25, antialias: true });
-    stage.themable = false; // tones itself, below
-    var scene = stage.scene, camera = stage.camera, renderer = stage.renderer;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    scene.environment = studioEnvironment(THREE, renderer);
-    var key = new THREE.DirectionalLight(0xFFFFFF, 2.1);
-    key.position.set(-4.5, 9, 5.5); key.castShadow = true; key.shadow.mapSize.set(1536, 1536);
-    var sc = key.shadow.camera; sc.left = -6.4; sc.right = 6.4; sc.top = 6; sc.bottom = -6; sc.near = 1; sc.far = 24;
-    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
-    scene.add(key);
-
-    // The base every scene stands on
-    var PW = 9.6, PD = 6.6, r = 0.55, sh = new THREE.Shape(), a = PW / 2, b = PD / 2;
-    sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
-    var baseGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 12 });
-    baseGeo.rotateX(-Math.PI / 2); baseGeo.translate(0, -0.31, 0);
-    var baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.5, envMapIntensity: 0.32 });
-    var base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true; scene.add(base);
-
+  /* The parts every working model is made of: blocks with one fine bevel at any size, discs, and the base slab */
+  function modelKit(THREE) {
     /* Parts. The block keeps the same fine bevel at every size: its vertices carry the corner and the inset
        apart, and the shader works the bevel out from the size of each instance. */
     function blockGeometry() {
@@ -4658,6 +4276,7 @@
       return g;
     }
     function paint() { return new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.06, clearcoat: 0.55, clearcoatRoughness: 0.28, envMapIntensity: 0.6 }); }
+    function blockPaint() {
     var blockMat = paint();
     blockMat.onBeforeCompile = function (s) {
       s.vertexShader = 'attribute vec3 aInset; attribute float aKind; varying vec3 vUnit; varying vec3 vSize; varying vec3 vFace; varying float vKind;\n' + s.vertexShader
@@ -4668,8 +4287,38 @@
         .replace('#include <color_fragment>', '#include <color_fragment>\nif (vKind > 0.5 && vKind < 1.5) { float t = 1. - smoothstep(0.052, 0.062, abs(vUnit.x)); t *= max(step(0.5, vFace.y), step(0.5, abs(vFace.z)) * step(0.22, vUnit.y)); diffuseColor.rgb *= 1. - 0.30 * t; }' +
           'else if (vKind > 1.5) { float w = step(0.5, abs(vFace.x)) * vUnit.z * vSize.z + step(0.5, abs(vFace.z)) * vUnit.x * vSize.x; float side = step(0.5, abs(vFace.x) + abs(vFace.z)) * step(abs(vUnit.y), 0.42); diffuseColor.rgb *= 1. - 0.24 * side * smoothstep(-0.2, 0.5, sin(w * 52.)); }');
     };
+    return blockMat;
+    }
+    function disc() { return new THREE.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.38], [0.5, 0.38], [0.46, 0.5], [0.40, 0.5], [0.385, 0.36], [0, 0.36]].map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 36); }
+    function slab(w, d, r) {
+    var sh = new THREE.Shape(), a = w / 2, b = d / 2;
+    sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
+    var baseGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 12 });
+    baseGeo.rotateX(-Math.PI / 2); baseGeo.translate(0, -0.31, 0);
+    return baseGeo;
+    }
+    return { block: blockGeometry, paint: paint, blockPaint: blockPaint, disc: disc, slab: slab };
+  }
+
+  function buildOperations(host) {
+    var THREE = window.THREE;
+    var stage = createStage(host, 26, { ratio: 1.75, minRatio: 1.25, antialias: true });
+    stage.themable = false; // tones itself, below
+    var scene = stage.scene, camera = stage.camera, renderer = stage.renderer;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environment = studioEnvironment(THREE, renderer);
+    var key = new THREE.DirectionalLight(0xFFFFFF, 2.1);
+    key.position.set(-4.5, 9, 5.5); key.castShadow = true; key.shadow.mapSize.set(1536, 1536);
+    var sc = key.shadow.camera; sc.left = -6.4; sc.right = 6.4; sc.top = 6; sc.bottom = -6; sc.near = 1; sc.far = 24;
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
+    scene.add(key);
+
+    // The base every scene stands on
+    var kit = modelKit(THREE), baseGeo = kit.slab(9.6, 6.6, 0.55);
+    var baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.5, envMapIntensity: 0.32 });
+    var base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true; scene.add(base);
+
     var figure = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.18, 0.03], [0.165, 0.2], [0.12, 0.42], [0.075, 0.5], [0.06, 0.52], [0.11, 0.56], [0.135, 0.635], [0.11, 0.71], [0.055, 0.755], [0, 0.765]].map(function (p) { return new THREE.Vector2(p[0], p[1] - 0.38); }), 20);
-    var disc = new THREE.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.38], [0.5, 0.38], [0.46, 0.5], [0.40, 0.5], [0.385, 0.36], [0, 0.36]].map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 36);
 
     var STRIDE = 12; // x y z, sx sy sz, ry, rx, r g b, (spare)
     function pool(geo, mat, n) {
@@ -4679,7 +4328,7 @@
       scene.add(m);
       return { mesh: m, n: n, now: new Float32Array(n * STRIDE), from: new Float32Array(n * STRIDE), to: new Float32Array(n * STRIDE), wait: new Float32Array(n), live: [], used: 0, was: 0 };
     }
-    var blocks = pool(blockGeometry(), blockMat, 520), discs = pool(disc, paint(), 100), people = pool(figure, paint(), 100);
+    var blocks = pool(kit.block(), kit.blockPaint(), 520), discs = pool(kit.disc(), kit.paint(), 100), people = pool(figure, kit.paint(), 100);
     var kind = new THREE.InstancedBufferAttribute(new Float32Array(520), 1); blocks.mesh.geometry.setAttribute('aKind', kind);
     var pools = [blocks, discs, people];
 
