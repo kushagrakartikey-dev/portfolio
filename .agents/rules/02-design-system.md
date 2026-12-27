@@ -172,3 +172,11 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
 - **Container markings** (`buildFlow`, `RESULTS` and `FIELDS`): the nine front boxes of the finished stack carry results from the roles, each with its source; other faces carry a discipline and its value-chain stage. Any figure changed on the page must be changed here too.
 - **Results**: one wall-size reading per row. **About**: `initRoute` draws a freight route past the five stages; the drawn part is revealed with two transforms, never by repainting. **Strategy**: sticky cards that stack (`initStack`). **Industries, Education**: manifest rows. **Certificates**: a wall of nine containers. **Contact**: a full blue screen (`data-panel="self"`).
 - **Smoothness**: the wheel ease writes fractional positions and runs every scroll effect in the same frame (`syncScrollFrame`). Scenes compile before their first frame and are built ahead while the page is idle (`buildAhead`). Write transforms or clip-path on one element; never a custom property on a section.
+
+## Calm scale and sheets (27 December 2026) - replaces the pinned gallery and the wall-size type above
+
+- **Type**: headings in weight 500. `--fs-h2` tops out at 4rem, role names 2.75rem, project titles 1.875rem, results 5.75rem, manifest rows 1.44rem. The owner found the earlier sizes too large to look professional; do not scale back up.
+- **Glass**: only on what floats (header, rail, quick menu, mobile menu, motion prompt). Content uses flat `--t-surface`, a hairline, or no box at all.
+- **Projects** (`initSheets`, `initProjectCards`): a two-column grid. One hidden WebGL2 canvas draws every dashboard as a bendable sheet and is copied into the cards on screen; a flat card shows its plain image. The layout in the shader (84% window, 1.6 ratio, 20px corners, `data-paint` colour) must match `.project__media` and `.project__window` in the CSS.
+- **Experience** (`initUnfold`): an open two-column spread per role, results in plain type, one painted lead result. `[data-unfold]` panels open from a small tilted sheet; reduced motion shows them open.
+- **Titles** roll in letter by letter (`initSplitText`, `.roll`).

@@ -725,7 +725,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.section-title, .footer__chain'), function (el) {
       var text = el.textContent.replace(/\s+/g, ' ').trim();
       var words = text.split(' ');
-      var byLetter = words.length === 1;
+      var byLetter = el.classList.contains('section-title'); // section titles roll in letter by letter
       var said = document.createElement('span');
       said.className = 'visually-hidden';
       said.textContent = text.replace(/ → /g, ', ');
@@ -749,7 +749,7 @@
           part.textContent = piece;
           // --n is the part's place, so a gradient can run across the whole heading part by part
           part.style.setProperty('--n', String(order));
-          part.style.setProperty('--d', String(order++ * (byLetter ? 28 : 75)));
+          part.style.setProperty('--d', String(order++ * (byLetter ? 24 : 75)));
           word.appendChild(part);
         });
       });
@@ -973,287 +973,6 @@
     });
   }
 
-  /* ---------- Projects gallery (desktop pinned view): page scroll drives the 3D coverflow. A drag or
-     flick on the cards moves it 1:1 with the pointer, projects the flick's momentum, and settles on the
-     nearest card with a critically damped spring that inherits the release velocity. Past the first
-     or last card it rubber-bands instead of stopping dead. A sideways trackpad swipe and the arrow
-     keys move it too. Reduced motion keeps the plain list (setOn stays false). ---------- */
-  function initGallery() {
-    var gallery = document.querySelector('[data-gallery]');
-    if (!gallery || !('IntersectionObserver' in window)) return;
-    var pin = gallery.querySelector('.gallery__pin');
-    var track = gallery.querySelector('.projects');
-    var progress = gallery.querySelector('.gallery__progress');
-    var cards = Array.prototype.slice.call(track.children);
-    var faces = cards.map(function (c) { return c.querySelector('.project__card'); });
-    var steps = Array.prototype.slice.call(gallery.querySelectorAll('.gallery__step'));
-    var count = gallery.querySelector('.gallery__count b');
-    var query = window.matchMedia('(min-width: 1024px) and (min-height: 620px)');
-    // Page scroll per pixel of sideways travel. Under 1, so the six cards pass in less page.
-    var PACE = 0.6;
-    var on = false, top = 0, travel = 0, vw = 0, pinTop = 0, centres = [], current = -1;
-    var overshoot = 0;       // sideways rubber-band offset (px) past the first or last card
-    var drag = null, justDragged = false, snapTimer = 0;
-    var spring = { raf: 0, y: 0, v: 0, target: 0, ov: 0, ovV: 0, last: 0 };
-
-    function span() { return travel * PACE; }
-    function startY() { return top - pinTop; }
-    // While a gesture or spring drives the page, CSS smooth scrolling must not add its own easing
-    function hold(active) { root.style.scrollBehavior = active ? 'auto' : ''; }
-    function jump(y) { window.scrollTo(0, y); }
-
-    function setOn(next) {
-      if (next === on) return;
-      on = next;
-      gallery.classList.toggle('is-active', on);
-      if (on) return;
-      stopSpring();
-      drag = null;
-      overshoot = 0;
-      gallery.classList.remove('is-dragging');
-      gallery.style.height = '';
-      track.style.transform = '';
-      faces.forEach(function (f) { f.style.transform = ''; f.style.opacity = ''; });
-      cards.forEach(function (c) { c.classList.remove('is-current'); });
-      steps.forEach(function (s) { s.classList.remove('is-current'); s.removeAttribute('aria-current'); });
-      current = -1;
-    }
-
-    function measure() {
-      gallery.style.marginTop = '';
-      setOn(query.matches && !reducedMotion());
-      // The pinned view must hold a whole card and the steps beneath it; if it cannot, keep the list
-      var content = track.offsetHeight + progress.offsetHeight + (parseFloat(window.getComputedStyle(pin).rowGap) || 0);
-      if (on && content > pin.clientHeight) setOn(false);
-      if (!on) return;
-      // The pinned view centres the card in the screen; pull the gallery up by the empty band above
-      // the card, so the first card follows the section intro at the usual spacing instead of after a gap
-      gallery.style.marginTop = -Math.round(Math.max(0, pin.clientHeight - content) / 2) + 'px';
-      vw = pin.clientWidth;
-      travel = Math.max(0, track.scrollWidth - vw);
-      pinTop = parseFloat(window.getComputedStyle(pin).top) || 0;
-      gallery.style.height = (pin.offsetHeight + span()) + 'px';
-      top = gallery.getBoundingClientRect().top + window.scrollY;
-      centres = cards.map(function (c) { return c.offsetLeft + c.offsetWidth / 2; });
-      requestScrollFrame();
-    }
-
-    // The page position at which card i sits in the centre
-    function scrollFor(i) {
-      return startY() + clamp((centres[i] - vw / 2) / travel, 0, 1) * span();
-    }
-    function nearest(y) {
-      var best = 0, bestD = Infinity;
-      for (var i = 0; i < cards.length; i++) {
-        var d = Math.abs(scrollFor(i) - y);
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      return best;
-    }
-
-    onScroll(function () {
-      if (!on) return null;
-      var p = travel > 0 ? clamp((window.scrollY + pinTop - top) / span(), 0, 1) : 0;
-      var x = -p * travel + overshoot;
-      var turns = centres.map(function (c) { return clamp((c + x - vw / 2) / (vw * 0.62), -1, 1); });
-      var idx = Math.round(p * (cards.length - 1));
-      return function () {
-        track.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)';
-        faces.forEach(function (f, i) {
-          var t = turns[i], a = Math.abs(t);
-          f.style.transform = 'rotateY(' + (-t * 24).toFixed(2) + 'deg) translateZ(' + (-a * 140).toFixed(1) + 'px) scale(' + (1 - a * 0.06).toFixed(4) + ')';
-          f.style.opacity = (1 - a * 0.5).toFixed(3);
-        });
-        if (idx !== current) {
-          if (cards[current]) cards[current].classList.remove('is-current');
-          if (steps[current]) { steps[current].classList.remove('is-current'); steps[current].removeAttribute('aria-current'); }
-          current = idx;
-          cards[current].classList.add('is-current');
-          if (steps[current]) { steps[current].classList.add('is-current'); steps[current].setAttribute('aria-current', 'step'); }
-          if (count) count.textContent = String(current + 1);
-        }
-      };
-    });
-
-    /* Apple's rubber band: the further past the end, the less the cards follow */
-    function rubberband(over, dim) {
-      var c = 0.55;
-      return (over * dim * c) / (dim + c * Math.abs(over)) || 0;
-    }
-    /* Where a flick would come to rest under scroll-like deceleration (Designing Fluid Interfaces) */
-    function project(velocity) {
-      var rate = 0.998;
-      return (velocity / 1000) * rate / (1 - rate);
-    }
-
-    function stopSpring() {
-      if (spring.raf) window.cancelAnimationFrame(spring.raf);
-      spring.raf = 0;
-      hold(false);
-    }
-    /* Critically damped spring (damping ratio 1, response 0.42 s): starts from the live scroll
-       position and the gesture's velocity, so the hand-off from finger to motion has no seam */
-    function springTo(target, velocity) {
-      stopSpring();
-      spring.y = window.scrollY;
-      spring.v = velocity || 0;
-      spring.target = target;
-      spring.ov = overshoot;
-      spring.ovV = 0;
-      spring.last = 0;
-      var omega = 2 * Math.PI / 0.42;
-      hold(true);
-      function step(time) {
-        var dt = spring.last ? Math.min(0.032, (time - spring.last) / 1000) : 1 / 60;
-        spring.last = time;
-        for (var k = 0, h = dt / 4; k < 4; k++) {
-          spring.v += (-omega * omega * (spring.y - spring.target) - 2 * omega * spring.v) * h;
-          spring.y += spring.v * h;
-          spring.ovV += (-omega * omega * spring.ov - 2 * omega * spring.ovV) * h;
-          spring.ov += spring.ovV * h;
-        }
-        overshoot = spring.ov;
-        jump(spring.y);
-        requestScrollFrame();
-        if (Math.abs(spring.y - spring.target) < 0.5 && Math.abs(spring.v) < 4 && Math.abs(spring.ov) < 0.5) {
-          overshoot = 0;
-          jump(spring.target);
-          requestScrollFrame();
-          spring.raf = 0;
-          hold(false);
-          return;
-        }
-        spring.raf = window.requestAnimationFrame(step);
-      }
-      spring.raf = window.requestAnimationFrame(step);
-    }
-
-    /* Drag: 10px of sideways movement commits to a drag (vertical movement stays a page scroll on
-       touch), then the card under the pointer tracks it 1:1 from where it was grabbed */
-    track.addEventListener('pointerdown', function (e) {
-      // The dashboard screenshot keeps its own drag-to-spin; the rest of the card slides the gallery
-      if (!on || e.button > 0 || (e.target.closest && e.target.closest('[data-spin]'))) return;
-      stopSpring();
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, scroll0: window.scrollY, active: false, samples: [{ x: e.clientX, t: e.timeStamp }] };
-    });
-    track.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.active) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }
-        drag.active = true;
-        drag.x = e.clientX;
-        drag.scroll0 = window.scrollY;
-        dx = 0;
-        gallery.classList.add('is-dragging');
-        hold(true);
-        if (track.setPointerCapture) track.setPointerCapture(e.pointerId);
-      }
-      var want = drag.scroll0 - dx * PACE;
-      var y = clamp(want, startY(), startY() + span());
-      overshoot = -rubberband((want - y) / PACE, vw);
-      jump(y);
-      requestScrollFrame();
-      drag.samples.push({ x: e.clientX, t: e.timeStamp });
-      if (drag.samples.length > 8) drag.samples.shift();
-      e.preventDefault();
-    });
-    function release(e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var d = drag;
-      drag = null;
-      if (!d.active) return;
-      gallery.classList.remove('is-dragging');
-      justDragged = true;
-      window.setTimeout(function () { justDragged = false; }, 0);
-      // Release velocity from the last ~100 ms of movement (px/s sideways)
-      var s = d.samples, b = s[s.length - 1], i = s.length - 1;
-      while (i > 0 && b.t - s[i - 1].t <= 100) i--;
-      var a = s[i === s.length - 1 ? Math.max(0, i - 1) : i];
-      var vx = b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 : 0;
-      if (e.type === 'pointercancel') vx = 0;
-      var vScroll = -vx * PACE;
-      springTo(scrollFor(nearest(window.scrollY + project(vScroll))), vScroll);
-    }
-    track.addEventListener('pointerup', release);
-    track.addEventListener('pointercancel', release);
-    track.addEventListener('lostpointercapture', release);
-    track.addEventListener('dragstart', function (e) { if (on) e.preventDefault(); });
-    track.addEventListener('selectstart', function (e) { if (drag) e.preventDefault(); });
-    // The click that ends a drag must not open a card's links
-    track.addEventListener('click', function (e) {
-      if (justDragged) { e.preventDefault(); e.stopPropagation(); }
-    }, true);
-
-    /* Sideways trackpad swipe or shift-wheel: moves the cards, then settles on the nearest one */
-    pin.addEventListener('wheel', function (e) {
-      if (!on || e.ctrlKey) return;
-      var dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
-      var dy = e.shiftKey ? 0 : e.deltaY;
-      if (!dx || Math.abs(dx) <= Math.abs(dy)) { if (spring.raf) stopSpring(); return; }
-      e.preventDefault();
-      stopSpring();
-      var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vw : 1;
-      hold(true);
-      jump(clamp(window.scrollY + dx * unit * PACE, startY(), startY() + span()));
-      hold(false);
-      requestScrollFrame();
-      window.clearTimeout(snapTimer);
-      snapTimer = window.setTimeout(function () { springTo(scrollFor(nearest(window.scrollY)), 0); }, 160);
-    }, { passive: false });
-
-    /* Arrow keys while focus is in the gallery: previous or next card, with focus following the tab */
-    gallery.addEventListener('keydown', function (e) {
-      if (!on || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      var dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!dir || travel <= 0) return;
-      var next = clamp((current < 0 ? 0 : current) + dir, 0, cards.length - 1);
-      e.preventDefault();
-      var onStep = document.activeElement && document.activeElement.classList.contains('gallery__step');
-      springTo(scrollFor(next), 0);
-      if (onStep && steps[next]) steps[next].focus({ preventScroll: true });
-    });
-
-    steps.forEach(function (step, i) {
-      step.addEventListener('click', function () {
-        if (!on || travel <= 0) return;
-        springTo(scrollFor(i), 0);
-      });
-    });
-
-    // Any other scroll input takes over from a running spring at once
-    ['touchstart', 'keydown'].forEach(function (type) {
-      window.addEventListener(type, function (e) {
-        if (spring.raf && !(type === 'keydown' && gallery.contains(e.target))) stopSpring();
-      }, { passive: true });
-    });
-    window.addEventListener('wheel', function (e) {
-      if (spring.raf && !pin.contains(e.target)) stopSpring();
-    }, { passive: true });
-
-    track.addEventListener('focusin', function (e) {
-      if (!on || drag) return;
-      var i = cards.indexOf(e.target.closest('.project'));
-      if (i < 0 || travel <= 0) return;
-      // The browser scrolls a newly focused element into view after this event, so wait a frame,
-      // then undo any offset it gave the clipped box and scroll the page to centre the card
-      window.requestAnimationFrame(function () {
-        pin.scrollLeft = 0;
-        hold(true);
-        jump(scrollFor(i));
-        hold(false);
-      });
-    });
-
-    measure();
-    window.addEventListener('resize', measure);
-    window.addEventListener('load', measure);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-    if (query.addEventListener) query.addEventListener('change', measure);
-    window.addEventListener('motionchange', measure);
-  }
-
   /* ---------- Service-level model (Strategy): safety stock = z × demand variability × √lead time.
      Dragging on the chart moves the point 1:1 with the pointer; the slider and its arrow keys step it
      directly; a preset glides there on a critically damped spring (instant in reduced motion).
@@ -1433,7 +1152,7 @@
   /* ---------- Smooth wheel scrolling (mouse and trackpad, full motion only). The page keeps its native
      scroll, so sticky sections, anchors, keyboard, touch and the scroll-driven effects all behave as
      before; a wheel step just eases to its target instead of jumping. Anything else that scrolls the
-     page (a key, an anchor, the projects gallery's spring) takes over at once. Scroll areas inside the
+     page (a key, an anchor) takes over at once. Scroll areas inside the
      page, sideways swipes and pinch-zoom are left alone. ---------- */
   function initSmoothScroll() {
     if (!finePointerQuery) return;
@@ -4445,6 +4164,242 @@
     });
   }
 
+  /* ---------- Projects: each dashboard is a sheet that bends as it rises into view, flexes with the speed
+     of the scroll and ripples under the pointer, then lies perfectly flat. One hidden WebGL canvas draws
+     every sheet and is copied into the cards on screen; a card at rest shows its ordinary image, so the
+     picture is crisp, works without WebGL and costs nothing. ---------- */
+  function initSheets() {
+    var medias = Array.prototype.slice.call(document.querySelectorAll('.project__media'));
+    if (!medias.length) return;
+    var glc = document.createElement('canvas');
+    var gl = glc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    if (!gl) { root.classList.add('no-sheets'); return; }
+    var COLS = 28, ROWS = 20;
+    var VS = [
+      '#version 300 es', 'in vec2 p;', 'uniform vec2 uSize, uView; uniform float uIn, uOut, uVel, uSide, uHover, uTime; uniform vec2 uPt;', 'out vec2 vQ; out float vShade;',
+      'void main(){',
+      '  vQ = p; vec2 c = p - .5; vec2 P = c * uSize;',
+      '  float arch = .25 - c.x * c.x;',                                  // 0 at the sides, .25 in the middle
+      '  float up = 1. - p.y;',                                             // 1 at the top edge
+      '  P.x *= 1. - uIn * (.07 + .13 * up) - uOut * (.02 + .07 * p.y);',
+      '  P.y += uIn * uSize.y * (.10 - .42 * arch * (.45 + .55 * up) + uSide * .10 * c.x * (.4 + up));',
+      '  P.y -= uOut * uSize.y * .16 * arch * p.y;',
+      '  P.y += uVel * uSize.y * .30 * (.12 - arch);',                     // the middle trails the scroll
+      '  P.x *= 1. + abs(uVel) * .05 * (uVel > 0. ? c.y : -c.y);',
+      '  float d = distance(p * vec2(uSize.x / uSize.y, 1.), uPt * vec2(uSize.x / uSize.y, 1.));',
+      '  P.y += uHover * sin(d * 11. - uTime * 3.2) * exp(-d * 2.6) * uSize.y * .011;',
+      '  vShade = 1. - uIn * .20 * (p.y * .8 + abs(c.x) * .5) - uOut * .10 * up;',
+      '  gl_Position = vec4(P.x / uView.x * 2., -P.y / uView.y * 2., 0., 1.);',
+      '}'].join('\n');
+    var FS = [
+      '#version 300 es', 'precision highp float;', 'in vec2 vQ; in float vShade; out vec4 o;',
+      'uniform sampler2D uTex; uniform vec2 uSize, uPt; uniform vec3 uPaint; uniform float uHover, uTime, uR, uAa;',
+      'float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }',
+      'void main(){',
+      '  vec2 px = (vQ - .5) * uSize;',
+      '  float outer = 1. - smoothstep(-uAa, uAa, box(px, uSize * .5, uR));',
+      '  float asp = uSize.x / uSize.y; vec2 to = (vQ - uPt) * vec2(asp, 1.); float d = length(to) + 1e-4;',
+      '  vec2 win = vec2(uSize.x * .84, uSize.x * .84 * .625) * (1. + uHover * .035);',
+      '  vec2 t = px / win + .5;',
+      '  t += (to / d) * sin(d * 26. - uTime * 5.) * exp(-d * 5.) * uHover * .0075;',   // the ripple in the picture itself
+      '  float inner = 1. - smoothstep(-uAa, uAa, box(px, win * .5, 10. * uSize.x / 600.));',
+      '  vec3 col = mix(uPaint, texture(uTex, clamp(t, 0., 1.)).rgb, inner) * vShade;',
+      '  o = vec4(col * outer, outer);',
+      '}'].join('\n');
+    function shader(type, src) {
+      var sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    var U = {}; ['uSize', 'uView', 'uIn', 'uOut', 'uVel', 'uSide', 'uHover', 'uTime', 'uPt', 'uPaint', 'uR', 'uAa'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+    var verts = [], idx = [];
+    for (var y = 0; y <= ROWS; y++) for (var x = 0; x <= COLS; x++) verts.push(x / COLS, y / ROWS);
+    for (y = 0; y < ROWS; y++) for (x = 0; x < COLS; x++) { var q = y * (COLS + 1) + x; idx.push(q, q + 1, q + COLS + 1, q + 1, q + COLS + 2, q + COLS + 1); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.clearColor(0, 0, 0, 0);
+    var aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    var lost = false;
+    glc.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost = true; cards.forEach(rest); root.classList.add('no-sheets'); });
+
+    var cards = medias.map(function (media, i) {
+      var cv = document.createElement('canvas');
+      cv.className = 'project__sheet'; cv.setAttribute('aria-hidden', 'true');
+      media.appendChild(cv);
+      var card = { media: media, cv: cv, ctx: cv.getContext('2d'), img: media.querySelector('img'), tex: null, side: i % 2 ? 1 : -1, on: false, w: 0, h: 0, bleed: 0, hover: 0, want: 0, px: 0.5, py: 0.5, tx: 0.5, ty: 0.5 };
+      media.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !reducedMotion()) { card.want = 1; aim(card, e); card.px = card.tx; card.py = card.ty; wake(); } });
+      media.addEventListener('pointermove', function (e) { if (card.want) aim(card, e); });
+      media.addEventListener('pointerleave', function () { card.want = 0; wake(); });
+      return card;
+    });
+    function aim(card, e) { var r = card.media.getBoundingClientRect(); card.tx = clamp((e.clientX - r.left) / r.width, 0, 1); card.ty = clamp((e.clientY - r.top) / r.height, 0, 1); }
+    function rest(card) { if (card.on) { card.on = false; card.media.classList.remove('is-bending'); } }
+    function measure() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2), mw = 1, mh = 1;
+      // Room for the bend, never past the edge of the page
+      var a = medias[0].getBoundingClientRect(), z = medias[medias.length - 1].getBoundingClientRect();
+      var room = Math.min(a.left, document.documentElement.clientWidth - z.right) - 2;
+      cards.forEach(function (c) {
+        c.w = c.media.clientWidth; c.h = c.media.clientHeight;
+        c.bleed = Math.round(clamp(room, 4, 84));
+        c.paint = window.getComputedStyle(c.media).getPropertyValue('--paint').trim();
+        c.cv.width = Math.round((c.w + c.bleed * 2) * dpr); c.cv.height = Math.round((c.h + c.bleed * 2) * dpr);
+        c.cv.style.inset = -c.bleed + 'px'; c.cv.style.width = (c.w + c.bleed * 2) + 'px'; c.cv.style.height = (c.h + c.bleed * 2) + 'px';
+        c.dpr = dpr; c.radius = parseFloat(window.getComputedStyle(c.media).borderTopLeftRadius) || 0;
+        mw = Math.max(mw, c.cv.width); mh = Math.max(mh, c.cv.height);
+      });
+      if (glc.width !== mw || glc.height !== mh) { glc.width = mw; glc.height = mh; }
+    }
+    function texture(c) {
+      if (c.tex || !c.img.complete || !c.img.naturalWidth) return !!c.tex;
+      c.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, c.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      return true;
+    }
+    function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+    function draw(c, bend, leave, vel, time) {
+      var W = c.cv.width, Hh = c.cv.height, d = c.dpr, k = rgb(c.paint);
+      gl.viewport(0, 0, W, Hh); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindTexture(gl.TEXTURE_2D, c.tex);
+      gl.uniform2f(U.uSize, c.w * d, c.h * d); gl.uniform2f(U.uView, W, Hh);
+      gl.uniform1f(U.uIn, bend); gl.uniform1f(U.uOut, leave); gl.uniform1f(U.uVel, vel); gl.uniform1f(U.uSide, c.side);
+      gl.uniform1f(U.uHover, c.hover); gl.uniform1f(U.uTime, time / 1000); gl.uniform2f(U.uPt, c.px, c.py);
+      gl.uniform3f(U.uPaint, k[0], k[1], k[2]); gl.uniform1f(U.uR, c.radius * d); gl.uniform1f(U.uAa, 0.7);
+      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+      c.ctx.clearRect(0, 0, W, Hh);
+      c.ctx.drawImage(glc, 0, glc.height - Hh, W, Hh, 0, 0, W, Hh);
+      if (!c.on) { c.on = true; c.media.classList.add('is-bending'); }
+    }
+    var vel = 0, lastY = window.scrollY, lastT = 0, raf = 0;
+    function step(time) {
+      raf = 0;
+      if (lost) return;
+      var vh = window.innerHeight, dt = lastT ? clamp(time - lastT, 1, 64) : 16.7;
+      if (lastT && time - lastT < 1) return; // already drawn for this frame
+      lastT = time;
+      var y = window.scrollY, still = reducedMotion();
+      vel += (clamp((y - lastY) / dt / 3.2, -1, 1) - vel) * (1 - Math.exp(-dt / 90));
+      lastY = y;
+      if (Math.abs(vel) < 0.003) vel = 0;
+      var busy = vel !== 0;
+      var rects = cards.map(function (c) { return c.media.getBoundingClientRect(); });
+      cards.forEach(function (c, i) {
+        var r = rects[i];
+        if (r.bottom < -120 || r.top > vh + 160) { rest(c); return; }
+        c.hover += (c.want - c.hover) * (1 - Math.exp(-dt / 160));
+        if (!c.want && c.hover < 0.004) c.hover = 0;
+        c.px += (c.tx - c.px) * (1 - Math.exp(-dt / 110)); c.py += (c.ty - c.py) * (1 - Math.exp(-dt / 110));
+        if (c.hover) busy = true;
+        var bend = still ? 0 : 1 - smoothstep(vh * 1.04, vh * 0.5, r.top), leave = still ? 0 : smoothstep(vh * 0.04, -r.height * 0.75, r.top);
+        if (still || (bend < 0.002 && leave < 0.002 && !vel && !c.hover) || !texture(c)) { rest(c); return; }
+        draw(c, bend, leave, vel, time);
+      });
+      if (busy) wake(); else lastT = 0;
+    }
+    function wake() { if (!raf) raf = window.requestAnimationFrame(step); }
+    measure();
+    if ('ResizeObserver' in window) { var ro = new ResizeObserver(function () { measure(); wake(); }); ro.observe(medias[0]); }
+    window.addEventListener('resize', function () { measure(); wake(); });
+    window.addEventListener('motionchange', wake);
+    window.addEventListener('themechange', function () { measure(); wake(); });
+    // Fetched and handed to the graphics card while the reader is still at the top, one at a time, so no
+    // card arrives half-loaded and no upload lands in the middle of a scroll
+    var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 100); };
+    cards.forEach(function (c) {
+      function ready() { c.media.classList.add('is-loaded'); idle(function () { if (!lost) texture(c); wake(); }); }
+      c.media.classList.add('is-waiting');
+      if (c.img.complete && c.img.naturalWidth) ready(); else c.img.addEventListener('load', ready, { once: true });
+    });
+    function fetchAhead() { cards.forEach(function (c, i) { window.setTimeout(function () { c.img.loading = 'eager'; }, i * 150); }); }
+    if (document.readyState === 'complete') window.setTimeout(fetchAhead, 600); else window.addEventListener('load', function () { window.setTimeout(fetchAhead, 600); });
+    // Drawn in the same frame as the page moves
+    onScroll(function (vh) {
+      var a = medias[0].getBoundingClientRect(), b = medias[medias.length - 1].getBoundingClientRect();
+      if (a.top > vh + 200 || b.bottom < -200) return null;
+      return function () { if (raf) { window.cancelAnimationFrame(raf); raf = 0; } step(window.performance.now()); };
+    });
+  }
+
+  /* ---------- Projects: titles roll letter by letter, a small label follows the pointer over a dashboard,
+     and a click on the picture opens it (the visible link stays the keyboard and screen-reader route) ---------- */
+  function initProjectCards() {
+    var items = Array.prototype.slice.call(document.querySelectorAll('.project'));
+    if (!items.length) return;
+    items.forEach(function (item) {
+      var title = item.querySelector('.project__title'), text = title.textContent.trim(), n = 0;
+      var said = document.createElement('span'); said.className = 'visually-hidden'; said.textContent = text;
+      var shown = document.createElement('span'); shown.className = 'roll'; shown.setAttribute('aria-hidden', 'true');
+      text.split(' ').forEach(function (w, i) {
+        if (i) shown.appendChild(document.createTextNode(' '));
+        var word = document.createElement('span'); word.className = 'roll__word';
+        w.split('').forEach(function (ch) {
+          var l = document.createElement('span'); l.className = 'roll__ch'; l.setAttribute('data-ch', ch); l.textContent = ch;
+          l.style.setProperty('--d', String(n++ * 11)); word.appendChild(l);
+        });
+        shown.appendChild(word);
+      });
+      title.textContent = ''; title.appendChild(said); title.appendChild(shown);
+      title.insertAdjacentHTML('beforeend', '<svg class="icon project__go" aria-hidden="true"><use href="#i-arrow"/></svg>');
+      var media = item.querySelector('.project__media'), link = item.querySelector('.project__links a');
+      if (link) media.addEventListener('click', function () { link.click(); });
+    });
+    if (!finePointerQuery) return;
+    var chip = document.createElement('span');
+    chip.className = 'cursor-chip'; chip.setAttribute('aria-hidden', 'true');
+    chip.innerHTML = '<span>Open dashboard</span>';
+    document.body.appendChild(chip);
+    var x = 0, y = 0, tx = 0, ty = 0, raf = 0, last = 0, on = false;
+    function frame(t) {
+      raf = 0;
+      var k = 1 - Math.exp(-(last ? Math.min(60, t - last) : 16.7) / 85); last = t;
+      x += (tx - x) * k; y += (ty - y) * k;
+      chip.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+      if (on || Math.abs(tx - x) + Math.abs(ty - y) > 0.3) raf = window.requestAnimationFrame(frame); else last = 0;
+    }
+    function off() { on = false; chip.classList.remove('is-on'); }
+    items.forEach(function (item) {
+      var media = item.querySelector('.project__media');
+      media.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'mouse' || !finePointer()) return; tx = x = e.clientX; ty = y = e.clientY; on = true; chip.classList.add('is-on'); if (!raf) raf = window.requestAnimationFrame(frame); });
+      media.addEventListener('pointermove', function (e) { tx = e.clientX; ty = e.clientY; });
+      media.addEventListener('pointerleave', off);
+    });
+  }
+
+  /* ---------- Experience: a panel unfolds from a small, tilted, curved sheet to its full size as it
+     arrives. Only its own transform and outline are written, and both are cleared once it is open. ---------- */
+  function initUnfold() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unfold]'), function (el) {
+      var soft = el.getAttribute('data-unfold') === 'soft', open = false;
+      onScroll(function (vh) {
+        var box = el.parentElement, r = box.getBoundingClientRect();
+        if (r.top > vh * 1.3 || r.bottom < -vh * 0.3) return null;
+        var top = r.top + (soft ? el.offsetTop - box.offsetTop : 0);
+        var q = reducedMotion() ? 0 : 1 - smoothstep(vh * 1.02, vh * (soft ? 0.55 : 0.32), top);
+        if (q < 0.002) { if (open) return null; return function () { open = true; el.style.transform = el.style.clipPath = ''; }; }
+        var w = el.offsetWidth, h = el.offsetHeight;
+        return function () {
+          open = false;
+          el.style.transform = soft
+            ? 'perspective(1200px) translate3d(0,' + (60 * q).toFixed(1) + 'px,0) rotateX(' + (-26 * q).toFixed(2) + 'deg) rotateZ(' + (-3 * q).toFixed(2) + 'deg) scale(' + (1 - 0.14 * q).toFixed(4) + ')'
+            : 'perspective(1600px) translate3d(' + (w * 0.16 * q).toFixed(1) + 'px,' + (30 * q).toFixed(1) + 'px,0) rotateX(' + (-24 * q).toFixed(2) + 'deg) rotateZ(' + (-7 * q).toFixed(2) + 'deg) scale(' + (1 - 0.52 * q).toFixed(4) + ')';
+          var s = h * (soft ? 0.07 : 0.13) * q, a = [w * 0.05 * q, s], b = [w, s * 0.35], c = [w * (1 - 0.09 * q), h - s * 0.4], d = [w * 0.015 * q, h - s], R = 20;
+          el.style.clipPath = 'path("M' + (a[0] + R) + ' ' + a[1] + ' Q' + w * 0.5 + ' ' + (-s * 0.6) + ' ' + (b[0] - R) + ' ' + b[1] + ' Q' + b[0] + ' ' + b[1] + ' ' + b[0] + ' ' + (b[1] + R) +
+            ' L' + c[0] + ' ' + (c[1] - R) + ' Q' + c[0] + ' ' + c[1] + ' ' + (c[0] - R) + ' ' + c[1] + ' Q' + w * 0.5 + ' ' + (h - s * 1.5 * q) + ' ' + (d[0] + R) + ' ' + d[1] + ' Q' + d[0] + ' ' + d[1] + ' ' + d[0] + ' ' + (d[1] - R) +
+            ' L' + a[0] + ' ' + (a[1] + R) + ' Q' + a[0] + ' ' + a[1] + ' ' + (a[0] + R) + ' ' + a[1] + ' Z")';
+        };
+      });
+    });
+  }
+
   /* ---------- About: a freight route runs down the value chain. The line winds past the five stages and a
      container travels its leading edge with the scroll. The drawn part is revealed by sliding a window over
      a finished line (two transforms), so nothing is repainted while the page moves. ---------- */
@@ -4567,7 +4522,6 @@
   safely('spine', initSpine);
   safely('float windows', initFloatWindows);
   safely('showcase', initShowcase);
-  safely('gallery', initGallery);
   safely('service-level model', initTradeoff);
   safely('lean', initLean);
   safely('magnetic', initMagnetic);
@@ -4585,6 +4539,9 @@
   safely('flow', initFlow);
   safely('marquee speed', initMarqueeSpeed);
   safely('panels', initPanels);
+  safely('project cards', initProjectCards);
+  safely('sheets', initSheets);
+  safely('unfold', initUnfold);
   safely('route', initRoute);
   safely('stack', initStack);
   safely('chrome tone', initChromeTone);

@@ -17,7 +17,7 @@ A single-page static website, published with **GitHub Pages** so anyone with the
 | --- | --- |
 | `index.html` | All content and structure. **The source of truth for wording.** |
 | `styles.css` | Design tokens (section 2) and all styling |
-| `script.js` | Motion modes and the Animations switch, menu, scroll spy, reveals, split headings and staggered tiles, one shared scroll loop (word lighting, spine, frames, projects gallery and its steps), counters, tile lean, magnetic buttons, copy email, three.js scenes (globe, roadmap model, container yard) |
+| `script.js` | Motion modes and the Animations switch, menu, scroll spy, reveals, split headings and staggered tiles, one shared scroll loop (word lighting, spine, frames, project sheets, unfolding panels), counters, tile lean, magnetic buttons, copy email, three.js scenes (globe, roadmap model, container yard) |
 | `README.md` | GitHub Pages deployment guide for the owner |
 | `assets/images/` | Project dashboard screenshots, WebP, `-640` and `-1200` widths; `social-card.jpg` (1200×630 link preview) |
 | `assets/logos/` | Official DHL, Decathlon and BWF logos (SVG, unaltered), shown beside those roles |
@@ -47,19 +47,19 @@ A third round (October 2026), at the owner's request:
 A fourth round (October 2026), at the owner's request:
 - a bright palette (blue → cyan → emerald gradient, amber and coral);
 - Sora and Inter, and a KK logo mark;
-- a pinned 3D projects gallery, a skills marquee and an Industries section;
+- a two-column projects grid whose dashboards bend into place, a skills marquee and an Industries section;
 - the 3D scenes re-coloured, with a globe atmosphere;
 - two motion modes with an Animations switch, so a device that asks for reduced motion still gets gentle animation.
 
 A fifth round (October 2026), at the owner's request ("impactful and industry driven", "more sectors"):
-- project cards led by their industry, the business problem and three modelled results from each README, with steps under the gallery that jump to a project;
+- project cards led by their industry, the business problem and three modelled results from each README;
 - About's "What I work on" as a value chain (Plan, Source, Make, Deliver, Enable), each stage with three capabilities and one result from a role;
 - sixteen sectors: chips in About, and an Industries section in four groups with the evidence for each.
 
 A sixth round (October 2026), at the owner's request ("looks AI slopish; make it more professional and industry centric; keep the animations; remove the progress bar"):
 - consulting-firm styling: navy ink with one cobalt accent, Source Serif 4 headings and figures (lining, tabular), Source Sans 3 text;
 - no gradient text, glows, neon hues, dot grid or tinted icon tiles; the reading-progress line and the gallery bar are gone;
-- liquid glass only on the header, the gallery's step strip and the motion prompt;
+- liquid glass only on what floats: the header, the rail, the menus and the motion prompt;
 - every animation and 3D scene kept, with the scenes re-coloured to match.
 
 A seventh round (October 2026), at the owner's request ("refine and fine tune, do not make a lot of changes"; replace the big name at the bottom):

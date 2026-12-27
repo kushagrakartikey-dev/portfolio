@@ -52,7 +52,6 @@ Interaction checks:
 10. All project images load.
 11. Reduced motion (the gentle mode):
     - nothing travels or turns: every reveal, tile, split heading and hero letter keeps `transform: none`;
-    - the gallery is off (a list);
     - everything is visible after scrolling;
     - every scene is still, in its final state (no continuous render loop);
     - the roadmap and yard still turn when dragged, then ease back and stop;
@@ -62,8 +61,6 @@ Interaction checks:
     - Every revealed element settles at `transform: none`; every staggered tile ends visible; every counter ends on its exact value.
     - A `[data-lean]` tile leans toward the mouse and clears its transform when the mouse leaves.
     - The globe and roadmap turn when dragged.
-    - The projects gallery pins under the header and slides with the scroll; midway the counter reads 3 / 5; focusing a link in the last card centres that card; the "Procurement" step centres the fourth card and carries `aria-current="step"`.
-    - A whole card fits the pinned view at 1280×657, 1366×657, 1440×789 and 1536×730 (the gallery stays on there).
     - The page holds 5 value-chain stages, 16 sector chips, 16 industries in 4 groups, and 3 results plus the "Modelled on synthetic data" line on every project.
     - A showcase frame leans at most 6° toward a mouse, spins at most 42° when dragged, and springs back after release.
     - At the end of Skills (wide screens), the yard has stacked all 8 containers and all 8 tool chips are marked; above Skills, none are.

@@ -17,7 +17,7 @@ kushagra-kartikey-portfolio-3d/
 ├── work/dhl/index.html        DHL case study (shares styles.css and script.js)
 ├── 404.html                   Branded "page not found" page (self-contained, served by GitHub Pages)
 ├── styles.css                 Design tokens, layout, components, motion
-├── script.js                  Menu, scroll effects, counters, projects gallery, service-level model, Animations switch, the six 3D scenes
+├── script.js                  Menu, scroll effects, counters, project sheets, service-level model, Animations switch, the six 3D scenes
 ├── README.md                  This file
 └── assets/
     ├── images/                Project dashboard screenshots (WebP, 640 and 1200 px wide)
@@ -130,7 +130,7 @@ Around the scenes, the page itself moves in depth:
   - the buttons drift slightly toward the mouse.
 - **Headings and About:** headings rise word by word, and the About statement lights up word by word as you read. Beside it, your work runs across the value chain (Plan, Source, Make, Deliver, Enable), each stage with one result that counts up, joined by a line that draws down; sixteen sector chips follow.
 - **Experience:** a gradient line with a glowing head runs down the roles as you pass them. Each role shows its company logo, and its results arrive as tiles one after another: gauges sweep to their percentage, reduction bars shrink, dots appear one by one and every figure counts up.
-- **Projects:** on a computer or a landscape iPad, the section pins in place and your scrolling slides the six projects sideways like a coverflow, each turning in 3D as it reaches the centre, with a counter (1 / 6) and a step for each project that jumps to it, the current one underlined. Each project leads with its industry, the business problem it answers and three results in large figures, labelled as modelled on synthetic data. Each has its own colour and sits in a browser frame showing its live address. Frames lean toward the mouse and can be spun with a drag before they spring back. On phones the projects stack.
+- **Projects:** two to a row, each dashboard mounted on one of the container paints. The sheets bend as they rise into view, flex with the scroll and lie flat to be read (`initSheets`, WebGL; the ordinary image shows at rest and without WebGL). Pointing at a dashboard ripples it, rolls its title over and shows an "Open dashboard" label; a click opens it.
 - **Skills:** two rows of your skills and tools glide past in opposite directions above the container yard.
 - **Industries:** sixteen tiles in four colour-coded groups (consumer and retail, industrial and manufacturing, trade and logistics, services and sustainability), each naming the role, project or certificate behind it.
 - **Tiles everywhere** (results, strategy, industries, education, certificates) lean slightly toward the mouse in 3D, with a gradient edge and a soft light that follows the pointer.
