@@ -130,8 +130,8 @@ Sixteen industries in four groups, each with the evidence behind it. Never claim
 
 ## Education and credentials
 
-- MBA, Operations & Supply Chain Management — Universal AI University, Mumbai — 2025 – 2027
 - MBA, International Business — University of Economics – Varna, Bulgaria — 2026 – 2027
+- MBA, Operations & Supply Chain Management — Universal AI University, Mumbai — 2025 – 2027
 - Bachelor of Computer Applications (BCA) — Manipal University Jaipur, Online — 2023 – 2026
 - Leadership: Board Member, Universal Consulting Group, Universal AI University, Mumbai
 - Publication: Pace Gen: Connecting Sports & Technology, research paper, 2022 (Paper ID: CEFT20164)
