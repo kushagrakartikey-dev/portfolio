@@ -3864,24 +3864,6 @@ html[data-theme] .projects-section { --t-solid: #171A20; }
   html[data-theme] body.has-rail .projects-section::before, body.has-rail .panel-face { left: -76px; }
 }
 
-/* ---------- The closing name ---------- */
-.footer__giant {
-  display: flex;
-  justify-content: center;
-  margin: clamp(2rem, 5vw, 5rem) 0 0;
-  padding: 0 0 0.02em;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: 10.7vw;
-  font-weight: 600;
-  line-height: 0.98;
-  letter-spacing: -0.065em;
-  white-space: nowrap;
-  color: var(--t-text, #F4F5F7);
-  user-select: none;
-}
-.footer__giant > span { display: block; overflow: hidden; overflow: clip; padding: 0 0.035em 0.2em; margin: 0 -0.035em -0.04em; }
-.footer__giant > span > span { display: block; will-change: transform; }
 
 /* ==========================================================================
    24. Open type, one visual per screen, and motion that carries it
@@ -4445,6 +4427,22 @@ html[data-theme] .timeline__head { box-shadow: none; }
 html[data-theme] .contact__grid .contact__signal { opacity: 0.3; filter: grayscale(1); }
 html[data-theme] main .contact__grid :is(.booking, .contact-link:not(.contact-link--accent)) { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.12); }
 html[data-theme] .contact__grid .booking .btn--accent { background: var(--paint-blue); color: #FFFFFF; }
+
+/* ---------- Focus: the page is fully lit in the middle and falls away above and below (initFocus) ---------- */
+.focus-fall { position: fixed; left: 0; right: 0; z-index: 40; opacity: 0; pointer-events: none; }
+.focus-fall--top { top: 0; height: 17vh; background: linear-gradient(180deg, color-mix(in srgb, var(--t-bg) 92%, transparent) 0%, color-mix(in srgb, var(--t-bg) 88%, transparent) 12%, color-mix(in srgb, var(--t-bg) 79%, transparent) 26%, color-mix(in srgb, var(--t-bg) 61%, transparent) 42%, color-mix(in srgb, var(--t-bg) 39%, transparent) 58%, color-mix(in srgb, var(--t-bg) 18%, transparent) 74%, color-mix(in srgb, var(--t-bg) 6%, transparent) 88%, color-mix(in srgb, var(--t-bg) 0%, transparent) 100%); }
+.focus-fall--foot { bottom: 0; height: 20vh; background: linear-gradient(0deg, color-mix(in srgb, var(--t-bg) 92%, transparent) 0%, color-mix(in srgb, var(--t-bg) 88%, transparent) 12%, color-mix(in srgb, var(--t-bg) 79%, transparent) 26%, color-mix(in srgb, var(--t-bg) 61%, transparent) 42%, color-mix(in srgb, var(--t-bg) 39%, transparent) 58%, color-mix(in srgb, var(--t-bg) 18%, transparent) 74%, color-mix(in srgb, var(--t-bg) 6%, transparent) 88%, color-mix(in srgb, var(--t-bg) 0%, transparent) 100%); }
+.by-keyboard .focus-fall { visibility: hidden; }
+@media (max-width: 899.98px) { .focus-fall--top { display: none; } .focus-fall--foot { height: 18vh; } }
+@media (prefers-contrast: more), (forced-colors: active), print { .focus-fall { display: none; } }
+
+/* Point at one row or tile and its neighbours step back */
+@media (hover: hover) and (pointer: fine) {
+  :is(.certs li, .skill-list li, .tool-list li, .contact__actions li, .industries li, .manifest li, .sector-group li) > *, .skill-list li, .tool-list li { transition: opacity 260ms ease; }
+  :is(.certs, .contact__actions, .manifest):has(> li:hover) > li:not(:hover) > * { opacity: 0.34; }
+  :is(.skill-list, .tool-list):has(> li:hover) > li:not(:hover) { opacity: 0.34; }
+  .sector-group:has(li:hover) li:not(:hover) > * { opacity: 0.4; }
+}
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {

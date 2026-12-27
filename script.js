@@ -5043,29 +5043,27 @@
     });
   }
 
-  /* ---------- The name closes the page, each letter rising with the scroll ---------- */
-  function initGiantName() {
-    var el = document.querySelector('[data-giant]');
-    if (!el) return;
-    var letters = [];
-    var text = el.textContent; el.textContent = '';
-    text.split('').forEach(function (ch) {
-      var o = document.createElement('span'), s = document.createElement('span');
-      s.textContent = ch === ' ' ? '\u00a0' : ch;
-      o.appendChild(s); el.appendChild(o); letters.push(s);
-    });
+  /* ---------- Focus: the middle of the screen is fully lit and the page falls away into its own ground above
+     and below, so the eye stays on what is being read. Two fixed layers; scrolling only changes their opacity.
+     They step aside for the opening screen, the container stage, Contact and the foot of the page, and for
+     anyone moving through the page with the keyboard. ---------- */
+  function initFocus() {
+    var top = document.createElement('div'), foot = document.createElement('div'), at = [-1, -1];
+    top.className = 'focus-fall focus-fall--top'; foot.className = 'focus-fall focus-fall--foot';
+    [top, foot].forEach(function (el) { el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); });
+    var stages = Array.prototype.slice.call(document.querySelectorAll('.flow, #contact'));
     onScroll(function (vh) {
-      var r = el.getBoundingClientRect();
-      if (r.top > vh * 1.1) return null;
-      var end = document.documentElement.scrollHeight - vh - window.scrollY; // distance left to the page's foot
-      var p = reducedMotion() ? 1 : clamp(1 - end / (r.height * 1.25 + 60), 0, 1);
-      return function () {
-        letters.forEach(function (s, i) {
-          var t = smoothstep(i * 0.028, 0.5 + i * 0.028, p);
-          s.style.transform = 'translate3d(0,' + ((1 - t) * 105).toFixed(1) + '%,0)';
-        });
-      };
+      var y = window.scrollY, left = document.documentElement.scrollHeight - vh - y, clear = 1;
+      stages.forEach(function (el) { // 0 while one of these holds the screen
+        var r = el.getBoundingClientRect(), seen = (Math.min(vh, r.bottom) - Math.max(0, r.top)) / vh;
+        clear = Math.min(clear, 1 - smoothstep(0.05, 0.4, seen));
+      });
+      var a = smoothstep(vh * 0.1, vh * 0.7, y) * clear, b = a * smoothstep(0, vh * 0.5, left);
+      if (Math.abs(a - at[0]) < 0.01 && Math.abs(b - at[1]) < 0.01) return null;
+      return function () { at = [a, b]; top.style.opacity = a.toFixed(2); foot.style.opacity = b.toFixed(2); };
     });
+    document.addEventListener('focusin', function (e) { try { root.classList.toggle('by-keyboard', e.target.matches(':focus-visible')); } catch (err) { /* older browsers */ } });
+    ['wheel', 'pointerdown', 'touchstart'].forEach(function (n) { window.addEventListener(n, function () { root.classList.remove('by-keyboard'); }, { passive: true }); });
   }
 
   /* ---------- Boot ---------- */
@@ -5109,6 +5107,6 @@
   safely('route', initRoute);
   safely('stack', initStack);
   safely('chrome tone', initChromeTone);
-  safely('giant name', initGiantName);
+  safely('focus', initFocus);
   if (document.readyState === 'complete') buildAhead(); else window.addEventListener('load', buildAhead);
 })();

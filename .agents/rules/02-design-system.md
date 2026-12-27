@@ -163,7 +163,7 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
 - **Flow stage** (`.flow`, `initFlow`/`buildFlow`): after the hero, a pinned 460vh stage (380vh on phones). Physically lit containers drift and collide, can be pushed or clicked apart, and lock into a stack with the scroll. The words sit behind the canvas: "Supply chains drift. / I bring them into line. / Every change, measured." Colours: graphite, white, steel, brand blue only. Reduced motion shows the finished stack with no pin.
 - The results ledger follows the stage (`.results`).
 - Projects sit on a dark panel (`[data-panel]`, `--t-panel`) that opens from an inset card to full width; the header and rail take dark tokens over dark panels (`head-on-dark`, `rail-on-dark`).
-- Section headings run up to 6.5rem; the name closes the page at full width (`.footer__giant`).
+- Section headings run up to 6.5rem. The page ends at the footer; the owner had the large closing name removed.
 - Glass tiles need the opaque `--t-solid` layer, or the rim gradient shows through the face as grey.
 
 ## One idea per screen (December 2026, second pass)
@@ -185,6 +185,7 @@ three.js loads after `window.load`, once. The roadmap and yard build near the sc
 
 - **Projects** (`initScreen`, from 1024px wide): one sticky curved WebGL2 screen on the left; each project is an ordinary list item on the right, and the scroll position between two items drives a liquid change of picture (`uMix`). The screen lights the page around it. No panel and no coloured mats. Below 1024px, or without WebGL2, `initSheets` shows each project's own picture on a neutral mat.
 - **Ground:** near black (`#050506`, `--t-ground`) and neutral. No coloured glow behind the page, the dashboards, the cards, the city or the menus: the owner asked for an extremely dark, focused page where only the work is lit. The page opens dark for every visitor; light is one click away and is remembered. The body must stay transparent, or the ground is hidden.
+- **Focus** (`initFocus`): the middle of the screen is fully lit and the page falls away above and below. It steps aside on the opening screen, the container stage, Contact, the foot of the page and for keyboard use. Pointing at one row or tile dims its neighbours.
 - **Structure (styles.css, section 26):** every section opens with a hairline and its title under it. Contact is a black room with one blue action.
 - **Colour roles:** blue is the main colour; orange (`--paint-signal`, `#FF6B1F`) is the single signal colour, for what changed and for a few containers. Light ground `#F4F4F2`. Text on orange is ink in the page and white on 3D containers. Do not add a third accent.
 - **Experience** (`initOperations`, `buildOperations`): each result is a small 3D model of the operation behind it (racks, pallets, lorries, belts, coaches, hotels), and one set of parts rebuilds itself from scene to scene. One WebGL stage serves all three roles; it moves to the role being read and leaves a still picture behind. Set the scene with `data-scene="name numbers"` and the caption with `data-unit`. Counts must be true to the figure beside them, and orange marks what changed. Without WebGL the plain list of results is shown.
