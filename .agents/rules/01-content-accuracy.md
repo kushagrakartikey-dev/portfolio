@@ -74,7 +74,7 @@ Each repo is `github.com/kushagrakartikey-dev/<repo>`, and its live dashboard is
 | --- | --- | --- | --- |
 | S&OP Intelligence System | Demand-Supply-Planning-S-OP-System | FMCG, retail, e-commerce and 3PL | WAPE 7.42% at sign-off; ₹5.70 Cr revenue at risk; 162 red-risk SKUs |
 | Inventory Optimization & Replenishment Engine | inventory-optimization-engine | Retail and distribution | ₹6.00 Cr working capital released; −73% stockout SKU-days; −28.5% safety stock, service held |
-| Strategic Sourcing Intelligence Engine | supply-chain-command-center | Automotive, Tier-1 components | ₹1,899 Cr spend analysed; ₹45.4 Cr expected savings a year; 4 of 28 categories at supply risk |
+| Strategic Sourcing Intelligence Engine | Strategic-Sourcing | Automotive, Tier-1 components | ₹1,899 Cr spend analysed; ₹45.4 Cr expected savings a year; 4 of 28 categories at supply risk |
 | Procurement Analytics | procurement-analytics | Diversified manufacturing | ₹8.78 Cr policy leakage; 12.2% hidden cost above price; 13 of 15 supplier failures flagged early |
 | Lean Six Sigma Process Improvement Analyzer | Lean-Six-Sigma-Process-Improvement-Analyzer | Automotive and earthmoving parts | Sigma 3.78 → 4.04; 8.0-month payback; ₹1.94 Cr net benefit a year |
 
