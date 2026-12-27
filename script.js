@@ -1434,11 +1434,18 @@
      scenes share it. Each scene gets a "stage": a renderer sized to its host, a
      render loop that stops off screen or in a background tab, DPR capped at 2.
      ========================================================================== */
+  // Tested once and released at once: a browser allows about 16 contexts, and closes the oldest scene beyond that
+  var webglOk = null;
   function webglAvailable() {
+    if (webglOk !== null) return webglOk;
     try {
       var c = document.createElement('canvas');
-      return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-    } catch (e) { return false; }
+      var gl = window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'));
+      webglOk = !!gl;
+      var ext = gl && gl.getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+    } catch (e) { webglOk = false; }
+    return webglOk;
   }
 
   function loadScript(src) {
