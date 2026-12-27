@@ -1121,7 +1121,7 @@
     }
     function paintMeta(theme) {
       Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (m) {
-        m.setAttribute('content', theme === 'dark' ? '#07080A' : '#F2F3F5');
+        m.setAttribute('content', theme === 'dark' ? '#080B12' : '#F5F4F1');
       });
     }
     function sync() {
@@ -2985,7 +2985,7 @@
     var ACCENT = 0x3F86FF, CYAN = 0x7F93B8;
     // The same paint as the container stage after the hero: brand blue, white, steel and slate
     var PAPER = 0xF4F6F9;
-    var LIVERY = [[0x1A64EA, PAPER], [0xD9DEE7, INK], [0x47505F, PAPER], [0x1A64EA, PAPER],
+    var LIVERY = [[0x1A64EA, PAPER], [0xD9DEE7, INK], [0xFF6A1F, INK], [0x1A64EA, PAPER],
                   [0xD9DEE7, INK], [0x6B7688, PAPER], [0x1A64EA, PAPER], [0xD9DEE7, INK]];
     // A 20 ft container's proportions (6.06 × 2.59 × 2.44 m)
     var L = 1.5, H = 0.64, W = 0.6, GAP = 0.06;
@@ -3969,16 +3969,16 @@
     floor.receiveShadow = true;
     scene.add(floor);
 
-    var GRAPHITE = 0x16191F, WHITE = 0xD3D8E0, STEEL = 0x5E6673, BLUE = 0x0A55E0;
+    var GRAPHITE = 0x16191F, WHITE = 0xD3D8E0, STEEL = 0x5E6673, BLUE = 0x0A55E0, SIGNAL = 0xFF5F14;
     var body = [], colour = new THREE.Color();
     // Colours in even shares, shuffled, so the finished stack reads as a mixed yard rather than stripes
     var pattern = [];
-    for (var pi = 0; pi < N; pi++) pattern.push([WHITE, GRAPHITE, BLUE, WHITE, STEEL, GRAPHITE][pi % 6]);
+    for (var pi = 0; pi < N; pi++) pattern.push([WHITE, GRAPHITE, BLUE, WHITE, pi % 12 < 6 ? SIGNAL : STEEL, GRAPHITE][pi % 6]);
     for (var pj = N - 1; pj > 0; pj--) { var pk = Math.floor(rnd() * (pj + 1)), pt = pattern[pj]; pattern[pj] = pattern[pk]; pattern[pk] = pt; }
     var i = 0;
     for (var r = 0; r < rows; r++) for (var d = 0; d < deep; d++) for (var c = 0; c < cols; c++) {
       var a = rnd() * Math.PI * 2, u = rnd() * 2 - 1, rad = 5 + rnd() * 5, sq = Math.sqrt(1 - u * u);
-      var hex = i === N - 1 ? BLUE : pattern[i];
+      var hex = i === N - 1 ? SIGNAL : pattern[i];
       body.push({
         p: new THREE.Vector3(Math.cos(a) * sq * rad, u * rad * 0.8, Math.sin(a) * sq * rad),
         v: new THREE.Vector3(), w: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5),
@@ -4541,8 +4541,8 @@
 
   /* ---------- Experience: each result is built as a small working scene, a model of the operation behind it.
      One set of parts (blocks, discs, figures) rebuilds itself from scene to scene as the reader moves down the
-     results. Counts are true to the figure beside them and the caption says what one piece stands for. Blue
-     always marks the point of the figure. One WebGL stage serves all three roles: it moves to the role being
+     results. Counts are true to the figure beside them and the caption says what one piece stands for. Orange
+     marks what changed. One WebGL stage serves all three roles: it moves to the role being
      read and leaves a still picture behind in the one it left. ---------- */
   function initOperations() {
     var lists = Array.prototype.slice.call(document.querySelectorAll('[data-operations]'));
@@ -4685,7 +4685,7 @@
     function tone() {
       var light = themeIsLight();
       function c(d, l) { return new THREE.Color(light ? l : d); }
-      C.blue = c(0x1763F5, 0x0A55E0); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A); C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x39414E, 0xB4BCC8);
+      C.blue = c(0x1763F5, 0x0A55E0); C.hot = c(0xFF5F14, 0xFF5A0A); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A); C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x39414E, 0xB4BCC8);
       baseMat.color.copy(c(0x171C24, 0xC6CDD8));
       key.intensity = light ? 1.9 : 1.45;
     }
@@ -4719,13 +4719,13 @@
           var x = (i - (total - 1) / 2) * 1.28, done = i < total - gap;
           block(x, -0.7, 1.02, 0.1, 1.5, C.mark);
           if (done) { block(x, -0.7, 0.9, 1.2, 1.36, C.pale, 0.1, 2); block(x, -0.7, 0.98, 0.1, 1.44, C.frame, 1.3); block(x, -0.7, 0.5, 0.3, 0.7, C.steel, 1.4); }
-          else { [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { block(x + s * 0.44, -0.7 + t * 0.67, 0.055, 1.6, 0.055, C.blue, 0.1); }); block(x, -0.7 + s * 0.67, 0.88, 0.055, 0.055, C.blue, 1.67); block(x + s * 0.44, -0.7, 0.055, 0.055, 1.34, C.blue, 1.67); }); block(x, -0.7, 0.74, 0.16 + (i % 3) * 0.13, 1.2, C.blue, 0.1); }
+          else { [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { block(x + s * 0.44, -0.7 + t * 0.67, 0.055, 1.6, 0.055, C.hot, 0.1); }); block(x, -0.7 + s * 0.67, 0.88, 0.055, 0.055, C.hot, 1.67); block(x + s * 0.44, -0.7, 0.055, 0.055, 1.34, C.hot, 1.67); }); block(x, -0.7, 0.74, 0.16 + (i % 3) * 0.13, 1.2, C.hot, 0.1); }
         }
         for (i = 0; i < 7; i++) block(i * 1.28, 1.75, 0.5, 0.4, 0.5, C.pale, 0.42, 1).live = along(8.96, 0.42);
       },
       // Seventy days as tiles; those taken out of the cycle lie flat and blue
       days: function (left, total) {
-        for (var i = 0; i < total; i++) { var c = i % 10, w = Math.floor(i / 10), on = i < left, p = block((c - 4.5) * 0.84, (w - 3) * 0.84, 0.7, on ? 0.78 : 0.09, 0.7, on ? C.pale : C.blue); if (on) p.live = function (o, q, t) { var h = q.h * (1 + 0.10 * Math.sin(t * 1.3 - q.x * 0.7 - q.z * 0.5)); o.h = h; o.y = h / 2; }; }
+        for (var i = 0; i < total; i++) { var c = i % 10, w = Math.floor(i / 10), on = i < left, p = block((c - 4.5) * 0.84, (w - 3) * 0.84, 0.7, on ? 0.78 : 0.09, 0.7, on ? C.pale : C.hot); if (on) p.live = function (o, q, t) { var h = q.h * (1 + 0.10 * Math.sin(t * 1.3 - q.x * 0.7 - q.z * 0.5)); o.h = h; o.y = h / 2; }; }
       },
       coins: function (n) {
         var piles = [[-2.5, 0.35, 6], [-0.85, -0.5, 9], [0.95, -0.15, 11], [2.7, 0.55, 7]];
@@ -4739,8 +4739,8 @@
           for (var l = 0; l < 5; l++) { block(0, z, 8.2, 0.055, 0.74, C.frame, 0.14 + l * 0.58); for (var c = 0; c < 10; c++) { if (!empty[n]) block((c - 4.5) * 0.81, z, 0.58, 0.4 - ((c * 7 + l * 3 + q) % 3) * 0.045, 0.56, C.blue, 0.195 + l * 0.58, 1); n++; } }
         });
         var ride = function (o, p, t) { o.x = p.x + Math.sin(t * 0.55) * 3.4; if (p.k === 1 || p.lift) o.y = p.y + (0.5 + 0.5 * Math.sin(t * 0.83 + 1)) * 2.1; };
-        block(0, -0.4, 0.62, 0.12, 0.34, C.dark, 0.02).live = ride; block(0, -0.4, 0.1, 3.3, 0.1, C.pale, 0.1).live = ride;
-        var f = block(0, -0.4, 0.7, 0.07, 0.5, C.pale, 0.2); f.lift = true; f.live = ride; block(0, -0.4, 0.5, 0.36, 0.44, C.pale, 0.27, 1).live = ride;
+        block(0, -0.4, 0.62, 0.12, 0.34, C.dark, 0.02).live = ride; block(0, -0.4, 0.1, 3.3, 0.1, C.hot, 0.1).live = ride;
+        var f = block(0, -0.4, 0.7, 0.07, 0.5, C.pale, 0.2); f.lift = true; f.live = ride; block(0, -0.4, 0.5, 0.36, 0.44, C.hot, 0.27, 1).live = ride;
         block(0, -0.4, 8.6, 0.025, 0.1, C.mark);
       },
       // One full pallet for each month on target
@@ -4756,7 +4756,7 @@
         var away = { 2: 1, 5: 1, 9: 1 };
         for (var i = 0; i < 10; i++) {
           var x = (i % 5 - 2) * 1.72, z = i < 5 ? -1.55 : 1.55;
-          block(x, z, 1.12, 0.03, 2.7, away[i] ? C.blue : C.mark);
+          block(x, z, 1.12, 0.03, 2.7, away[i] ? C.hot : C.mark);
           if (!away[i]) vehicle(x, z, 'z', 1, C.pale);
         }
       },
@@ -4765,15 +4765,15 @@
         var away = { 1: 1, 4: 1, 8: 1, 11: 1, 13: 1, 16: 1, 18: 1 };
         [-1.35, 1.35].forEach(function (z, q) {
           belt(0, z, 9);
-          for (var i = 0; i < 10; i++) { var no = away[q * 10 + i]; block(i * 0.9, z, 0.6, no ? 0.05 : 0.5, 0.52, no ? C.blue : C.pale, 0.42, no ? 0 : 1).live = along(9, q ? -0.42 : 0.42); }
-          [-1, 1].forEach(function (s) { block(0, z + s * 0.62, 0.42, 1.55, 0.16, C.frame); }); block(0, z, 0.42, 0.2, 1.4, C.frame, 1.55); block(0, z, 0.08, 0.04, 1.06, C.blue, 1.51);
+          for (var i = 0; i < 10; i++) { var no = away[q * 10 + i]; block(i * 0.9, z, 0.6, no ? 0.05 : 0.5, 0.52, no ? C.hot : C.pale, 0.42, no ? 0 : 1).live = along(9, q ? -0.42 : 0.42); }
+          [-1, 1].forEach(function (s) { block(0, z + s * 0.62, 0.42, 1.55, 0.16, C.frame); }); block(0, z, 0.42, 0.2, 1.4, C.frame, 1.55); block(0, z, 0.08, 0.04, 1.06, C.hot, 1.51);
         });
       },
       // An hour as sixty blocks: thirty-six are still needed, twenty-four are free
       hour: function (saved) {
-        for (var i = 0; i < 60; i++) { var g = i / 60 * Math.PI * 2, on = i < 60 - saved, R = 2.55; block(Math.sin(g) * R, -Math.cos(g) * R, 0.17, on ? 0.85 : 0.1, 0.62, on ? C.pale : C.blue, 0, 0, -g); }
+        for (var i = 0; i < 60; i++) { var g = i / 60 * Math.PI * 2, on = i < 60 - saved, R = 2.55; block(Math.sin(g) * R, -Math.cos(g) * R, 0.17, on ? 0.85 : 0.1, 0.62, on ? C.pale : C.hot, 0, 0, -g); }
         round(0, 0, 0.62, 0.3, C.frame, 0);
-        block(0, 0, 0.09, 0.09, 1.75, C.blue, 0.33).live = function (o, p, t) { var u = t * 0.16 % 1, g = Math.min(1, u / 0.86) * (60 - saved) / 60 * Math.PI * 2; if (u > 0.86) { u = (u - 0.86) / 0.14; g *= 1 - u * u * (3 - 2 * u); } o.x = Math.sin(g) * 0.78; o.z = -Math.cos(g) * 0.78; o.ry = -g; };
+        block(0, 0, 0.09, 0.09, 1.75, C.hot, 0.33).live = function (o, p, t) { var u = t * 0.16 % 1, g = Math.min(1, u / 0.86) * (60 - saved) / 60 * Math.PI * 2; if (u > 0.86) { u = (u - 0.86) / 0.14; g *= 1 - u * u * (3 - 2 * u); } o.x = Math.sin(g) * 0.78; o.z = -Math.cos(g) * 0.78; o.ry = -g; };
       },
       people: function (lit) {
         for (var i = 0; i < 100; i++) { var c = i % 14, q = Math.floor(i / 14), off = q % 2 * 0.31; person((c - 6.5) * 0.62 + off - 0.15, (q - 3.5) * 0.72, 1.12, i === 18 || i === 47 || i === 66 || i === 93 ? C.pale : C.blue).live = function (o, p, t) { var s = Math.sin(t * 1.5 - p.x * 0.55 - p.z * 0.4); o.y = p.y + (s > 0.72 ? (s - 0.72) * 0.75 : 0); }; }
@@ -4813,7 +4813,7 @@
       // Twenty parts of the spend: seventeen stay, three are saved
       spend: function (saved, total) {
         block(-1.5, -0.2, 2.6, 0.08, 2.6, C.mark); block(2.3, 0.6, 2.6, 0.08, 2.6, C.mark);
-        for (var i = 0; i < total; i++) { var off = i >= total - saved; round(off ? 2.3 : -1.5, off ? 0.6 : -0.2, 2.1, 0.155, off ? C.blue : C.pale, 0.08 + (off ? i - total + saved : i) * 0.165); }
+        for (var i = 0; i < total; i++) { var off = i >= total - saved; round(off ? 2.3 : -1.5, off ? 0.6 : -0.2, 2.1, 0.155, off ? C.hot : C.pale, 0.08 + (off ? i - total + saved : i) * 0.165); }
       }
     };
 
