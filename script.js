@@ -518,7 +518,8 @@
       if (y <= lands[0]) return { pos: stops[0], fade: clamp(1 - (lands[0] - y) / (window.innerHeight * 0.6), 0, 1), at: 0 };
       for (var i = 0; i < n - 1; i++) {
         if (y < lands[i + 1]) {
-          var t = (y - lands[i]) / (lands[i + 1] - lands[i]);
+          // The marker rests on the section being read and glides on as the next one comes up
+          var t = smoothstep(Math.max(lands[i], lands[i + 1] - window.innerHeight * 0.8), lands[i + 1] - window.innerHeight * 0.15, y);
           return { pos: lerp(stops[i], stops[i + 1], t), fade: 1, at: t < 0.5 ? i : i + 1, passed: i, t: t };
         }
       }
@@ -578,7 +579,9 @@
       var pos = clamp(e.clientY - box.top - dragging.offset, stops[0], stops[stops.length - 1]);
       var y = toScroll(pos);
       try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, y); }
-      paint(toMarker(y));
+      var near = 0;
+      stops.forEach(function (s, i) { if (Math.abs(s - pos) < Math.abs(stops[near] - pos)) near = i; });
+      paint({ pos: pos, fade: 1, at: near, passed: near }); // under the pointer while it is dragged
     });
     function release(e) {
       if (!dragging || e.pointerId !== dragging.id) return;
@@ -4536,152 +4539,353 @@
     mode();
   }
 
-  /* ---------- Experience: one field of dots per role re-forms for each result as the reader reaches it.
-     The counts are true: 480 participants are 480 dots, 5 of 7 stages are five columns lit out of seven.
-     Dots travel on springs, stretch with their speed and part around the pointer. ---------- */
-  function initFields() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-field]'), function (list) {
-      var rows = Array.prototype.slice.call(list.querySelectorAll('[data-dots]')), role = list.closest('.role');
-      var box = document.createElement('div');
+  /* ---------- Experience: each result is built as a small working scene, a model of the operation behind it.
+     One set of parts (blocks, discs, figures) rebuilds itself from scene to scene as the reader moves down the
+     results. Counts are true to the figure beside them and the caption says what one piece stands for. Blue
+     always marks the point of the figure. One WebGL stage serves all three roles: it moves to the role being
+     read and leaves a still picture behind in the one it left. ---------- */
+  function initOperations() {
+    var lists = Array.prototype.slice.call(document.querySelectorAll('[data-operations]'));
+    if (!lists.length || !webglAvailable()) return;
+    var host = document.createElement('div'); host.className = 'field__stage';
+    var roles = lists.map(function (list) {
+      var role = list.closest('.role'), box = document.createElement('div');
       box.className = 'field'; box.setAttribute('aria-hidden', 'true');
-      box.innerHTML = '<div class="field__hold"><canvas></canvas><p class="field__key"></p></div>';
+      box.innerHTML = '<div class="field__hold"><div class="field__view"><canvas class="field__still"></canvas></div><p class="field__key"></p></div>';
       list.parentNode.insertBefore(box, list);
       role.classList.add('has-field');
-      var cv = box.querySelector('canvas'), key = box.querySelector('p'), ctx = cv.getContext('2d');
-      var N = 480, W = 0, H = 0, dpr = 1, dots = [], now = -1, raf = 0, last = 0, clock = 0, born = 0, mx = -999, my = -999, near = false, flowing = false;
-      for (var i = 0; i < N; i++) dots.push({ x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, s: 0, ts: 3, l: 0, tl: 0, a: 0, ta: 1, d: 0, k: 38 + (i * 37 % 23), ph: i * 2.399, lane: 0, u: 0 });
-      var hue = {};
-      function colours() { var c = window.getComputedStyle(role); hue.on = c.getPropertyValue('--t-accent').trim() || '#4D8DFF'; hue.off = c.getPropertyValue('--t-text').trim() || '#fff'; }
-
-      // Every shape returns its true number of places; spare dots double up on a place and split away later
-      var SHAPES = {
-        grid: function (lit, total) {
-          var cols = total === 70 ? 10 : 10, rowsN = Math.ceil(total / cols), g = Math.min(W / (cols + 1.5), H / (rowsN + 1.5)), out = [];
-          for (var i = 0; i < total; i++) out.push({ x: W / 2 + (i % cols - (cols - 1) / 2) * g, y: H / 2 + (Math.floor(i / cols) - (rowsN - 1) / 2) * g, s: g * 0.27, l: i < lit ? 1 : 0 });
-          return out;
-        },
-        fall: function (gone, total) { // the share that went drops out of the block and lies along the floor
-          var g = Math.min(W / 12, H * 0.70 / 10), out = [], cut = [], n = 0;
-          for (var i = 0; i < total; i++) cut.push(((i * 61 + 17) % total) < gone);
-          for (i = 0; i < total; i++) {
-            if (!cut[i]) out.push({ x: W / 2 + (i % 10 - 4.5) * g, y: H * 0.40 + (Math.floor(i / 10) - 4.5) * g, s: g * 0.27, l: 1 });
-            else { var c = n % 20; out.push({ x: W / 2 + (c - 9.5) * g * 0.56, y: H * 0.93 - Math.floor(n / 20) * g * 0.5, s: g * 0.17, l: 0 }); n++; }
-          }
-          return out;
-        },
-        dial: function (lit, total) {
-          var R = Math.min(W, H) * 0.37, out = [], s = R * 0.024;
-          for (var i = 0; i < total; i++) { var a = -Math.PI / 2 + i / total * Math.PI * 2, rr = i < lit ? R : R * 1.13; for (var j = 0; j < 4; j++) out.push({ x: W / 2 + Math.cos(a) * (rr - j * R * 0.085), y: H / 2 + Math.sin(a) * (rr - j * R * 0.085), s: s * (1 - j * 0.12), l: i < lit ? 1 - j * 0.16 : 0 }); }
-          return out;
-        },
-        stacks: function (lit, total) {
-          var g = Math.min(W / (total * 1.55), H / 11), out = [], order = [0, 1, 3, 4, 6];
-          for (var c = 0; c < total; c++) for (var r = 0; r < 9; r++) for (var h = -0.5; h < 1; h++) out.push({ x: W / 2 + (c - (total - 1) / 2) * g * 1.5 + h * g * 0.5, y: H / 2 + (r - 4) * g * 0.72, s: g * 0.17, l: c < lit ? 1 : 0 });
-          return out;
-        },
-        coins: function (n) {
-          var out = [], g = Math.min(W, H) * 0.056;
-          for (var i = 0; i < n; i++) { var a = i * 2.39996, r = g * 1.12 * Math.sqrt(i + 0.4); out.push({ x: W / 2 + Math.cos(a) * r, y: H / 2 + Math.sin(a) * r, s: g * 0.72, l: 1 }); }
-          return out;
-        },
-        rings: function (n, per) {
-          var out = [], cols = 4, g = Math.min(W / 4.6, H / 2.7), R = g * 0.34;
-          for (var c = 0; c < n; c++) for (var i = 0; i < per; i++) { var a = i / per * Math.PI * 2; out.push({ x: W / 2 + (c % cols - 1.5) * g + Math.cos(a) * R, y: H / 2 + (Math.floor(c / cols) - 0.5) * g * 1.12 + Math.sin(a) * R, s: g * 0.042, l: 1 }); }
-          return out;
-        },
-        growth: function (n) {
-          var out = [], gx = W * 0.82 / n, gy = H * 0.80 / 20;
-          for (var c = 0; c < n; c++) { var t = Math.round(10 * Math.pow(1.1, c)); for (var r = 0; r < t; r++) out.push({ x: W / 2 + (c - (n - 1) / 2) * gx, y: H * 0.90 - r * gy, s: Math.min(gx, gy) * 0.34, l: 0.35 + 0.65 * c / (n - 1) }); }
-          return out;
-        },
-        lanes: function (n) { var out = []; for (var i = 0; i < n; i++) out.push({ x: 0, y: 0, s: Math.max(1.7, W * 0.0052), l: i % 6 === 0 ? 0 : 1, lane: i % 6, u: (Math.floor(i / 6) + (i % 6) * 0.17) / (n / 6) }); return out; },
-        rooms: function (n, k) {
-          var out = [], cols = 4, gx = W / 4.5, gy = H / 3.4, seat = 0;
-          for (var c = 0; c < k; c++) { var m = Math.floor(n / k) + (c < n % k ? 1 : 0); for (var i = 0; i < m; i++) { var a = i * 2.39996, r = Math.min(gx, gy) * 0.066 * Math.sqrt(i + 0.3); out.push({ x: W / 2 + (c % cols - 1.5) * gx + Math.cos(a) * r, y: H / 2 + (Math.floor(c / cols) - 1) * gy + Math.sin(a) * r, s: Math.min(gx, gy) * 0.024, l: 1 }); seat++; } }
-          return out;
-        }
-      };
-      // Six transport lanes that weave from the left edge to the right
-      function lanePoint(d, t) {
-        var u = (d.u + t * 0.045 * (1 + d.lane % 3 * 0.22)) % 1, m = d.lane - 2.5, e = u * u * (3 - 2 * u);
-        d.tx = -12 + u * (W + 24); d.ty = H / 2 + m * H * lerp(0.145, 0.06, Math.sin(Math.PI * u)) + Math.sin(u * 6.283 + d.lane * 1.1) * H * 0.055 + (e - 0.5) * H * 0.10 * (d.lane % 2 ? 1 : -1);
-        return u;
-      }
-      function shape(k, instant) {
-        now = k;
-        var spec = rows[k].getAttribute('data-dots').split(' '), pts = SHAPES[spec[0]](Number(spec[1]), Number(spec[2]));
-        flowing = spec[0] === 'lanes'; born = clock;
-        var M = pts.length;
-        dots.forEach(function (d, i) {
-          var p = pts[Math.floor(i * M / N)], extra = M < N ? (Math.floor(i * M / N) === Math.floor((i - 1) * M / N) && i > 0) : i >= M;
-          d.ts = p.s; d.tl = p.l; d.ta = extra ? 0 : 1; d.lane = p.lane || 0; d.u = p.u || 0;
-          if (flowing) lanePoint(d, clock); else { d.tx = p.x; d.ty = p.y; }
-          d.d = instant ? 0 : 0.34 * (d.tx / Math.max(1, W)) + 0.10 * ((i * 53 % 97) / 97);
-          if (instant) { d.x = d.tx; d.y = d.ty; d.s = d.ts; d.l = d.tl; d.a = d.ta; d.vx = d.vy = 0; }
-        });
-        if (M > N) M = N;
-        key.classList.remove('is-in'); void key.offsetWidth; key.textContent = rows[k].getAttribute('data-unit'); key.classList.add('is-in');
-        rows.forEach(function (r, i) { r.classList.toggle('is-current', i === k); });
-      }
-      function draw() {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineCap = 'round';
-        for (var pass = 0; pass < 2; pass++) {
-          ctx.fillStyle = ctx.strokeStyle = pass ? hue.on : hue.off;
-          for (var i = 0; i < N; i++) {
-            var d = dots[i], al = d.a * (pass ? d.l : (1 - d.l) * 0.26);
-            if (al < 0.015) continue;
-            // A slow band of light passes through the field, so it is alive even at rest
-            var wave = Math.sin(d.x * 0.0085 + d.y * 0.005 - clock * 1.15); wave = wave > 0 ? wave * wave * wave * wave * wave : 0;
-            ctx.globalAlpha = Math.min(1, al * (pass ? 0.80 + wave * 0.20 : 1));
-            var size = d.s * (1 + wave * 0.20);
-            var sp = Math.abs(d.vx) + Math.abs(d.vy);
-            if (sp > 90) { ctx.lineWidth = d.s * 2 * Math.max(0.55, 1 - sp / 3600); ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.vx * 0.026, d.y - d.vy * 0.026); ctx.stroke(); } // stretched by speed
-            else { ctx.beginPath(); ctx.arc(d.x, d.y, size, 0, 6.2832); ctx.fill(); }
-          }
-        }
-        ctx.globalAlpha = 1;
-      }
-      function step(t) {
-        raf = 0;
-        var dt = last ? Math.min(0.034, (t - last) / 1000) : 1 / 60; last = t; clock += dt;
-        for (var i = 0; i < N; i++) {
-          var d = dots[i];
-          if (flowing) { var u = lanePoint(d, clock); if (u < 0.02 && d.x > W * 0.7) { d.x = d.tx; d.y = d.ty; d.vx = d.vy = 0; } }
-          if (clock - born < d.d) { d.x += d.vx * dt; d.y += d.vy * dt; continue; }
-          var ox = d.tx + Math.sin(clock * 0.9 + d.ph) * 0.9 - d.x, oy = d.ty + Math.cos(clock * 0.8 + d.ph) * 0.9 - d.y;
-          var swirl = clamp(1.6 - (clock - born), 0, 1) * 7; // a current carries them round on the way
-          var ax = ox * d.k - oy * swirl, ay = oy * d.k + ox * swirl, c = 2 * Math.sqrt(d.k) * 0.86;
-          if (near) { var qx = d.x - mx, qy = d.y - my, q2 = qx * qx + qy * qy; if (q2 < 6400) { var q = Math.sqrt(q2) + 0.01, f = (1 - q / 80) * 2600; ax += qx / q * f; ay += qy / q * f; } }
-          d.vx += (ax - d.vx * c) * dt; d.vy += (ay - d.vy * c) * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-          var e = 1 - Math.exp(-dt * 7); d.s += (d.ts - d.s) * e; d.l += (d.tl - d.l) * e; d.a += (d.ta - d.a) * (d.ta ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 3.2));
-        }
-        draw();
-        if (seen && !reducedMotion() && !document.hidden) raf = window.requestAnimationFrame(step); else last = 0;
-      }
-      function wake() { if (!raf && seen && W && !reducedMotion()) raf = window.requestAnimationFrame(step); }
-      var seen = false;
-      function measure() {
-        var r = cv.parentNode; dpr = Math.min(window.devicePixelRatio || 1, 2);
-        var w = cv.clientWidth, h = cv.clientHeight; if (!w || (w === W && h === H)) return;
-        W = w; H = h; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); colours();
-        shape(Math.max(0, now), true); draw(); wake();
-      }
-      measure();
-      if ('ResizeObserver' in window) new ResizeObserver(measure).observe(cv);
-      new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; wake(); }, { rootMargin: '80px' }).observe(cv);
-      document.addEventListener('visibilitychange', wake);
-      window.addEventListener('motionchange', function () { shape(now, true); draw(); wake(); });
-      window.addEventListener('themechange', function () { colours(); draw(); });
-      cv.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; near = true; });
-      cv.addEventListener('pointerleave', function () { near = false; });
-      onScroll(function (vh) {
-        var b = list.getBoundingClientRect(); if (b.top > vh * 1.4 || b.bottom < -vh * 0.4) return null;
-        var line = vh * (window.innerWidth < 900 ? 0.62 : 0.5), k = 0;
-        rows.forEach(function (r, i) { if (r.getBoundingClientRect().top <= line) k = i; });
-        if (k === now) return null;
-        return function () { shape(k, reducedMotion()); if (reducedMotion()) draw(); wake(); };
-      });
+      return { list: list, rows: Array.prototype.slice.call(list.querySelectorAll('[data-scene]')), view: box.querySelector('.field__view'), still: box.querySelector('canvas'), key: box.querySelector('p'), row: -1 };
     });
+    var here = 0, model = null, started = false;
+    roles[0].view.appendChild(host);
+
+    function choose(r, k) {
+      if (r.row === k) return;
+      r.row = k;
+      r.key.classList.remove('is-in'); void r.key.offsetWidth;
+      r.key.textContent = r.rows[k].getAttribute('data-unit'); r.key.classList.add('is-in');
+      r.rows.forEach(function (el, i) { el.classList.toggle('is-current', i === k); });
+    }
+    function show(instant) { if (model) model.show(roles[here].rows[roles[here].row].getAttribute('data-scene'), instant); }
+    function moveTo(i) {
+      if (i === here) return;
+      if (model) model.still(roles[here].still);
+      here = i; roles[i].view.appendChild(host);
+      if (model) model.arrive();
+    }
+    onScroll(function (vh) {
+      var line = vh * (window.innerWidth < 900 ? 0.62 : 0.5), near = here, best = 1e9, rows = [], any = false;
+      roles.forEach(function (r, i) {
+        var b = r.list.getBoundingClientRect(), v = r.view.getBoundingClientRect(), k = 0;
+        if (v.top < vh * 1.4 && v.bottom > -vh * 0.4) any = true;
+        var d = Math.abs(v.top + v.height / 2 - vh / 2); if (d < best) { best = d; near = i; }
+        if (b.top < vh * 1.4) r.rows.forEach(function (el, j) { if (el.getBoundingClientRect().top <= line) k = j; });
+        rows.push(k);
+      });
+      if (!any && roles[0].row >= 0) return null;
+      if (near === here && rows.every(function (k, i) { return k === roles[i].row; })) return null;
+      return function () {
+        roles.forEach(function (r, i) { choose(r, rows[i]); });
+        moveTo(near); show(reducedMotion());
+      };
+    });
+    roles.forEach(function (r) { choose(r, 0); });
+    function unavailable(err) {
+      roles.forEach(function (r) { r.list.closest('.role').classList.remove('has-field'); r.view.closest('.field').remove(); });
+      warn('operations', err);
+    }
+    function start() {
+      if (started) return; started = true;
+      loadThree().then(function () { model = buildOperations(host); show(reducedMotion()); }).catch(unavailable);
+    }
+    roles.forEach(function (r, i) { if (i) new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) start(); }, { rootMargin: '1100px 0px' }).observe(r.view); });
+    observeStageStart(roles[0].view, start);
+    window.addEventListener('motionchange', function () { show(true); });
+  }
+
+  function buildOperations(host) {
+    var THREE = window.THREE;
+    var stage = createStage(host, 26, { ratio: 1.75, minRatio: 1.25, antialias: true });
+    stage.themable = false; // tones itself, below
+    var scene = stage.scene, camera = stage.camera, renderer = stage.renderer;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environment = studioEnvironment(THREE, renderer);
+    var key = new THREE.DirectionalLight(0xFFFFFF, 2.1);
+    key.position.set(-4.5, 9, 5.5); key.castShadow = true; key.shadow.mapSize.set(1536, 1536);
+    var sc = key.shadow.camera; sc.left = -6.4; sc.right = 6.4; sc.top = 6; sc.bottom = -6; sc.near = 1; sc.far = 24;
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
+    scene.add(key);
+
+    // The base every scene stands on
+    var PW = 9.6, PD = 6.6, r = 0.55, sh = new THREE.Shape(), a = PW / 2, b = PD / 2;
+    sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
+    var baseGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 12 });
+    baseGeo.rotateX(-Math.PI / 2); baseGeo.translate(0, -0.31, 0);
+    var baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
+    var base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true; scene.add(base);
+
+    /* Parts. The block keeps the same fine bevel at every size: its vertices carry the corner and the inset
+       apart, and the shader works the bevel out from the size of each instance. */
+    function blockGeometry() {
+      var corner = [], inset = [], normal = [];
+      function put(list, n) {
+        // Winding is judged on slightly inset corners, so the thin bevel faces have an area too
+        var q = list.map(function (v) { return [v[0][0] - v[1][0] * 0.1, v[0][1] - v[1][1] * 0.1, v[0][2] - v[1][2] * 0.1]; });
+        var u = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], w = [q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]];
+        var d = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
+        var o = d < 0 ? [0, 2, 1] : [0, 1, 2], l = Math.hypot(n[0], n[1], n[2]);
+        o.forEach(function (i) { corner.push(list[i][0][0] / 2, list[i][0][1] / 2, list[i][0][2] / 2); inset.push.apply(inset, list[i][1]); normal.push(n[0] / l, n[1] / l, n[2] / l); });
+      }
+      function v(x, y, z, axis) { return [[x, y, z], [axis === 0 ? 0 : x, axis === 1 ? 0 : y, axis === 2 ? 0 : z]]; }
+      function quad(p, q, s, t, n) { put([p, q, s], n); put([p, s, t], n); }
+      [-1, 1].forEach(function (s) {
+        quad(v(s, -1, -1, 0), v(s, 1, -1, 0), v(s, 1, 1, 0), v(s, -1, 1, 0), [s, 0, 0]);
+        quad(v(-1, s, -1, 1), v(1, s, -1, 1), v(1, s, 1, 1), v(-1, s, 1, 1), [0, s, 0]);
+        quad(v(-1, -1, s, 2), v(1, -1, s, 2), v(1, 1, s, 2), v(-1, 1, s, 2), [0, 0, s]);
+        [-1, 1].forEach(function (t) {
+          quad(v(s, t, -1, 0), v(s, t, 1, 0), v(s, t, 1, 1), v(s, t, -1, 1), [s, t, 0]);
+          quad(v(s, -1, t, 0), v(s, 1, t, 0), v(s, 1, t, 2), v(s, -1, t, 2), [s, 0, t]);
+          quad(v(-1, s, t, 1), v(1, s, t, 1), v(1, s, t, 2), v(-1, s, t, 2), [0, s, t]);
+          [-1, 1].forEach(function (q) { put([v(s, t, q, 0), v(s, t, q, 1), v(s, t, q, 2)], [s, t, q]); });
+        });
+      });
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(corner, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+      g.setAttribute('aInset', new THREE.Float32BufferAttribute(inset, 3));
+      return g;
+    }
+    function paint() { return new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.06, clearcoat: 0.55, clearcoatRoughness: 0.28, envMapIntensity: 0.6 }); }
+    var blockMat = paint();
+    blockMat.onBeforeCompile = function (s) {
+      s.vertexShader = 'attribute vec3 aInset; attribute float aKind; varying vec3 vUnit; varying vec3 vSize; varying vec3 vFace; varying float vKind;\n' + s.vertexShader
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 iS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) + 1e-5; vFace = objectNormal; objectNormal *= iS;')
+        .replace('#include <begin_vertex>', 'float bevel = min(0.022, min(iS.x, min(iS.y, iS.z)) * 0.3); vec3 transformed = position - aInset * bevel / iS; vUnit = position; vSize = iS; vKind = aKind;');
+      // Cartons carry a strip of tape, containers are ribbed
+      s.fragmentShader = 'varying vec3 vUnit; varying vec3 vSize; varying vec3 vFace; varying float vKind;\n' + s.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vKind > 0.5 && vKind < 1.5) { float t = 1. - smoothstep(0.052, 0.062, abs(vUnit.x)); t *= max(step(0.5, vFace.y), step(0.5, abs(vFace.z)) * step(0.22, vUnit.y)); diffuseColor.rgb *= 1. - 0.30 * t; }' +
+          'else if (vKind > 1.5) { float w = step(0.5, abs(vFace.x)) * vUnit.z * vSize.z + step(0.5, abs(vFace.z)) * vUnit.x * vSize.x; float side = step(0.5, abs(vFace.x) + abs(vFace.z)) * step(abs(vUnit.y), 0.42); diffuseColor.rgb *= 1. - 0.24 * side * smoothstep(-0.2, 0.5, sin(w * 52.)); }');
+    };
+    var figure = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.18, 0.03], [0.165, 0.2], [0.12, 0.42], [0.075, 0.5], [0.06, 0.52], [0.11, 0.56], [0.135, 0.635], [0.11, 0.71], [0.055, 0.755], [0, 0.765]].map(function (p) { return new THREE.Vector2(p[0], p[1] - 0.38); }), 20);
+    var disc = new THREE.LatheGeometry([[0, -0.5], [0.46, -0.5], [0.5, -0.38], [0.5, 0.38], [0.46, 0.5], [0.40, 0.5], [0.385, 0.36], [0, 0.36]].map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 36);
+
+    var STRIDE = 12; // x y z, sx sy sz, ry, rx, r g b, (spare)
+    function pool(geo, mat, n) {
+      var m = new THREE.InstancedMesh(geo, mat, n);
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      scene.add(m);
+      return { mesh: m, n: n, now: new Float32Array(n * STRIDE), from: new Float32Array(n * STRIDE), to: new Float32Array(n * STRIDE), wait: new Float32Array(n), live: [], used: 0, was: 0 };
+    }
+    var blocks = pool(blockGeometry(), blockMat, 520), discs = pool(disc, paint(), 100), people = pool(figure, paint(), 100);
+    var kind = new THREE.InstancedBufferAttribute(new Float32Array(520), 1); blocks.mesh.geometry.setAttribute('aKind', kind);
+    var pools = [blocks, discs, people];
+
+    var C = {};
+    function tone() {
+      var light = themeIsLight();
+      function c(d, l) { return new THREE.Color(light ? l : d); }
+      C.blue = c(0x1763F5, 0x0A55E0); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A); C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x39414E, 0xB4BCC8);
+      baseMat.color.copy(c(0x171C24, 0xC6CDD8));
+      key.intensity = light ? 1.9 : 1.45;
+    }
+    tone();
+
+    /* ----- Scene writing: every call adds one part to the list being built ----- */
+    var out;
+    function block(x, z, w, h, d, col, y, k, ry) { var p = { x: x, y: (y || 0) + h / 2, z: z, w: w, h: h, d: d, ry: ry || 0, rx: 0, c: col, k: k || 0 }; out[0].push(p); return p; }
+    function round(x, z, dia, h, col, y, rx) { var p = { x: x, y: rx ? y : (y || 0) + h / 2, z: z, w: dia, h: h, d: dia, ry: 0, rx: rx || 0, c: col, k: 0 }; out[1].push(p); return p; }
+    function person(x, z, s, col) { var p = { x: x, y: 0.38 * s, z: z, w: s, h: s, d: s, ry: 0, rx: 0, c: col, k: 0 }; out[2].push(p); return p; }
+    function group(fn, live) { var n = out.map(function (l) { return l.length; }); fn(); out.forEach(function (l, i) { for (var j = n[i]; j < l.length; j++) l[j].live = live; }); }
+    // A lorry along x or z; dir turns it round. Parts are given in its own length (u) and width (v)
+    function vehicle(x, z, along, dir, col, coach) {
+      var L = coach ? 1.75 : 2.3, W = 0.66;
+      function put(u, w, h, d, c, y, k) { return along === 'x' ? block(x + u * dir, z, w, h, d, c, y, k) : block(x, z + u * dir, d, h, w, c, y, k); }
+      function wheel(u, v) { return along === 'x' ? round(x + u * dir, z + v, 0.24, 0.1, C.dark, 0.13, Math.PI / 2) : round(x + v, z + u * dir, 0.24, 0.1, C.dark, 0.13, Math.PI / 2); }
+      if (coach) { put(0, L, 0.6, W, col, 0.14); put(-0.05, L - 0.24, 0.2, W + 0.03, C.dark, 0.44); put(L / 2 - 0.02, 0.06, 0.3, W - 0.1, C.dark, 0.36); }
+      else { put(-0.24, 1.72, 0.74, W, col, 0.22, 2); put(L / 2 - 0.24, 0.46, 0.62, W - 0.04, C.steel, 0.14); put(L / 2 - 0.04, 0.09, 0.24, W - 0.12, C.dark, 0.44); put(-0.05, 2.05, 0.09, W - 0.16, C.dark, 0.13); }
+      [-1, 1].forEach(function (s) { wheel(L * 0.31, s * W * 0.45); wheel(-L * 0.31, s * W * 0.45); });
+      if (along === 'z') out[1].slice(-4).forEach(function (w) { w.turn = true; });
+    }
+    function belt(x, z, w) { block(x, z, w, 0.12, 0.74, C.dark, 0.3); block(x, z - 0.39, w, 0.18, 0.05, C.frame, 0.27); block(x, z + 0.39, w, 0.18, 0.05, C.frame, 0.27); for (var i = 0; i < 5; i++) block(x + (i - 2) * w * 0.23, z, 0.08, 0.3, 0.66, C.steel); }
+    // Things that travel on a line leave at one end and come in at the other, small at both
+    function along(span, speed) { return function (o, p, t) { var u = ((p.x + t * speed) % span + span * 1.5) % span - span / 2; o.x = u; var e = smoothstep(span / 2, span / 2 - 0.3, Math.abs(u)); o.w *= e; o.h *= e; o.d *= e; }; }
+
+    var SCENES = {
+      // Seven stations on one line: two stand complete, five are open frames with a low fill
+      stages: function (gap, total) {
+        belt(0, 1.75, 9);
+        for (var i = 0; i < total; i++) {
+          var x = (i - (total - 1) / 2) * 1.28, done = i < total - gap;
+          block(x, -0.7, 1.02, 0.1, 1.5, C.mark);
+          if (done) { block(x, -0.7, 0.9, 1.2, 1.36, C.pale, 0.1, 2); block(x, -0.7, 0.98, 0.1, 1.44, C.frame, 1.3); block(x, -0.7, 0.5, 0.3, 0.7, C.steel, 1.4); }
+          else { [-1, 1].forEach(function (s) { [-1, 1].forEach(function (t) { block(x + s * 0.44, -0.7 + t * 0.67, 0.055, 1.6, 0.055, C.blue, 0.1); }); block(x, -0.7 + s * 0.67, 0.88, 0.055, 0.055, C.blue, 1.67); block(x + s * 0.44, -0.7, 0.055, 0.055, 1.34, C.blue, 1.67); }); block(x, -0.7, 0.74, 0.16 + (i % 3) * 0.13, 1.2, C.blue, 0.1); }
+        }
+        for (i = 0; i < 7; i++) block(i * 1.28, 1.75, 0.5, 0.4, 0.5, C.pale, 0.42, 1).live = along(8.96, 0.42);
+      },
+      // Seventy days as tiles; those taken out of the cycle lie flat and blue
+      days: function (left, total) {
+        for (var i = 0; i < total; i++) { var c = i % 10, w = Math.floor(i / 10), on = i < left, p = block((c - 4.5) * 0.84, (w - 3) * 0.84, 0.7, on ? 0.78 : 0.09, 0.7, on ? C.pale : C.blue); if (on) p.live = function (o, q, t) { var h = q.h * (1 + 0.10 * Math.sin(t * 1.3 - q.x * 0.7 - q.z * 0.5)); o.h = h; o.y = h / 2; }; }
+      },
+      coins: function (n) {
+        var piles = [[-2.5, 0.35, 6], [-0.85, -0.5, 9], [0.95, -0.15, 11], [2.7, 0.55, 7]];
+        piles.forEach(function (s, j) { block(s[0], s[1], 1.75, 0.08, 1.75, C.mark); for (var i = 0; i < s[2]; i++) round(s[0] + Math.sin(i * 2.4 + j) * 0.025, s[1] + Math.cos(i * 3.1 + j) * 0.025, 1.45, 0.19, C.blue, 0.08 + i * 0.2); });
+      },
+      // Two racks of fifty places with a stacker crane in the aisle
+      racks: function (lit) {
+        var empty = { 7: 1, 23: 1, 41: 1, 68: 1, 86: 1 }, n = 0;
+        [-1.75, 0.95].forEach(function (z, q) {
+          for (var p = 0; p < 6; p++) [-1, 1].forEach(function (s) { block((p - 2.5) * 1.62, z + s * 0.36, 0.07, 2.95, 0.07, C.frame); });
+          for (var l = 0; l < 5; l++) { block(0, z, 8.2, 0.055, 0.74, C.frame, 0.14 + l * 0.58); for (var c = 0; c < 10; c++) { if (!empty[n]) block((c - 4.5) * 0.81, z, 0.58, 0.4 - ((c * 7 + l * 3 + q) % 3) * 0.045, 0.56, C.blue, 0.195 + l * 0.58, 1); n++; } }
+        });
+        var ride = function (o, p, t) { o.x = p.x + Math.sin(t * 0.55) * 3.4; if (p.k === 1 || p.lift) o.y = p.y + (0.5 + 0.5 * Math.sin(t * 0.83 + 1)) * 2.1; };
+        block(0, -0.4, 0.62, 0.12, 0.34, C.dark, 0.02).live = ride; block(0, -0.4, 0.1, 3.3, 0.1, C.pale, 0.1).live = ride;
+        var f = block(0, -0.4, 0.7, 0.07, 0.5, C.pale, 0.2); f.lift = true; f.live = ride; block(0, -0.4, 0.5, 0.36, 0.44, C.pale, 0.27, 1).live = ride;
+        block(0, -0.4, 8.6, 0.025, 0.1, C.mark);
+      },
+      // One full pallet for each month on target
+      pallets: function (n) {
+        for (var i = 0; i < n; i++) {
+          var x = (i % 4 - 1.5) * 2.15, z = (Math.floor(i / 4) - 0.5) * 2.75;
+          block(x, z, 1.5, 0.07, 1.5, C.frame, 0.14); [-1, 0, 1].forEach(function (s) { block(x + s * 0.62, z, 0.16, 0.13, 1.5, C.steel); });
+          for (var l = 0; l < 3; l++) for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) block(x + (a - 0.5) * 0.7, z + (b - 0.5) * 0.7, 0.67, 0.5, 0.67, C.blue, 0.21 + l * 0.52, 1);
+        }
+      },
+      // Ten late lorries at the dock; three have gone and their bays are clear
+      lorries: function (gone) {
+        var away = { 2: 1, 5: 1, 9: 1 };
+        for (var i = 0; i < 10; i++) {
+          var x = (i % 5 - 2) * 1.72, z = i < 5 ? -1.55 : 1.55;
+          block(x, z, 1.12, 0.03, 2.7, away[i] ? C.blue : C.mark);
+          if (!away[i]) vehicle(x, z, 'z', 1, C.pale);
+        }
+      },
+      // Twenty wrong orders on two belts through a scanner; seven places run empty
+      orders: function (gone) {
+        var away = { 1: 1, 4: 1, 8: 1, 11: 1, 13: 1, 16: 1, 18: 1 };
+        [-1.35, 1.35].forEach(function (z, q) {
+          belt(0, z, 9);
+          for (var i = 0; i < 10; i++) { var no = away[q * 10 + i]; block(i * 0.9, z, 0.6, no ? 0.05 : 0.5, 0.52, no ? C.blue : C.pale, 0.42, no ? 0 : 1).live = along(9, q ? -0.42 : 0.42); }
+          [-1, 1].forEach(function (s) { block(0, z + s * 0.62, 0.42, 1.55, 0.16, C.frame); }); block(0, z, 0.42, 0.2, 1.4, C.frame, 1.55); block(0, z, 0.08, 0.04, 1.06, C.blue, 1.51);
+        });
+      },
+      // An hour as sixty blocks: thirty-six are still needed, twenty-four are free
+      hour: function (saved) {
+        for (var i = 0; i < 60; i++) { var g = i / 60 * Math.PI * 2, on = i < 60 - saved, R = 2.55; block(Math.sin(g) * R, -Math.cos(g) * R, 0.17, on ? 0.85 : 0.1, 0.62, on ? C.pale : C.blue, 0, 0, -g); }
+        round(0, 0, 0.62, 0.3, C.frame, 0);
+        block(0, 0, 0.09, 0.09, 1.75, C.blue, 0.33).live = function (o, p, t) { var u = t * 0.16 % 1, g = Math.min(1, u / 0.86) * (60 - saved) / 60 * Math.PI * 2; if (u > 0.86) { u = (u - 0.86) / 0.14; g *= 1 - u * u * (3 - 2 * u); } o.x = Math.sin(g) * 0.78; o.z = -Math.cos(g) * 0.78; o.ry = -g; };
+      },
+      people: function (lit) {
+        for (var i = 0; i < 100; i++) { var c = i % 14, q = Math.floor(i / 14), off = q % 2 * 0.31; person((c - 6.5) * 0.62 + off - 0.15, (q - 3.5) * 0.72, 1.12, i === 18 || i === 47 || i === 66 || i === 93 ? C.pale : C.blue).live = function (o, p, t) { var s = Math.sin(t * 1.5 - p.x * 0.55 - p.z * 0.4); o.y = p.y + (s > 0.72 ? (s - 0.72) * 0.75 : 0); }; }
+      },
+      // Eight months, each a tenth higher than the one before
+      growth: function (n) {
+        for (var c = 0; c < n; c++) { var t = Math.round(10 * Math.pow(1.1, c)), col = C.pale.clone().lerp(C.blue, c / (n - 1)); block((c - (n - 1) / 2) * 1.12, 0, 1, 0.04, 2.1, C.mark); for (var i = 0; i < t; i++) block((c - (n - 1) / 2) * 1.12, 0, 0.78, 0.155, 1.7, col, 0.04 + i * 0.17); }
+      },
+      coaches: function (n) {
+        [-2.1, 0, 2.1].forEach(function (z, q) {
+          block(0, z, 9.3, 0.02, 1.55, C.dark); for (var i = 0; i < 9; i++) block((i - 4) * 1.04, z + 0.58, 0.5, 0.01, 0.05, C.pale, 0.02);
+          for (i = 0; i < n / 3; i++) (function (cx, dir) {
+            var ride = along(9.2, dir * (0.55 + q * 0.12));
+            // All the parts of one coach follow its centre, so it shrinks at the ends as one
+            group(function () { vehicle(cx, z - 0.05, 'x', dir, (i + q) % 3 ? C.blue : C.pale, true); }, function (o, p, t) { var m = { x: 0, w: 1, h: 1, d: 1 }; ride(m, { x: cx }, t); o.x = m.x + (p.x - cx) * m.w; o.y = p.y * m.w; o.z = z + (p.z - z) * m.w; o.w *= m.w; o.h *= m.w; o.d *= m.w; });
+          })(i * 2.3 + q * 0.7, q === 1 ? -1 : 1);
+        });
+      },
+      // Twenty coaches due at their bays: nineteen are in, one is still on its way
+      bays: function () {
+        for (var i = 0; i < 20; i++) { var x = (i % 10 - 4.5) * 0.92, q = i < 10 ? -1 : 1, late = i === 16; block(x, q * 1.75, 0.8, 0.03, 1.95, late ? C.pale : C.mark); if (late) group(function () { vehicle(x, 1.75, 'z', -1, C.pale, true); }, function (o, p, t) { o.z = p.z + 0.78 + Math.sin(t * 0.9) * 0.12; }); else vehicle(x, q * 1.75, 'z', -q, C.blue, true); }
+        block(0, 0, 9, 0.02, 0.06, C.pale);
+      },
+      // Twelve hotels; each lit window is one guest
+      hotels: function (guests, n) {
+        for (var i = 0, k = 0; i < n; i++) {
+          var x = (i % 6 - 2.5) * 1.5, z = i < 6 ? -1.6 : 1.35, h = [1.9, 2.5, 2.1, 2.7, 2.0, 2.35, 1.5, 1.85, 1.6, 1.95, 1.45, 1.75][i], rooms = Math.floor(guests / n) + (i < guests % n ? 1 : 0), f = (h - 0.25) / 5;
+          block(x, z, 1.02, h, 1.02, C.steel); block(x, z, 1.1, 0.07, 1.1, C.frame, h);
+          for (var w = 0; w < rooms; w++) { var side = w >= 20, m = side ? w - 20 : w, u = (m % 4 - 1.5) * 0.225, y = 0.14 + Math.floor(m / 4) * f; block(x + (side ? 0.515 : u), z + (side ? -u : 0.515), side ? 0.03 : 0.14, f * 0.62, side ? 0.14 : 0.03, C.lit, y); k++; }
+        }
+      },
+      // A hundred rooms: ninety-seven lit
+      rooms: function (lit) {
+        block(-0.2, -0.5, 6, 3.05, 2.9, C.steel, 0.12); block(-0.2, -0.5, 6.2, 0.1, 3.1, C.frame, 3.17); block(0, -0.3, 8.2, 0.12, 4.6, C.mark); block(-0.2, 1.45, 1.7, 0.09, 1, C.frame, 0.72); [-1, 1].forEach(function (s) { block(-0.2 + s * 0.75, 1.85, 0.07, 0.6, 0.07, C.frame, 0.12); });
+        for (var i = 0; i < 100; i++) { var side = i >= 70, m = side ? i - 70 : i, cols = side ? 5 : 10, c = m % cols, l = Math.floor(m / cols), off = i === 23 || i === 56 || i === 84; block(side ? 2.815 : -0.2 + (c - 4.5) * 0.57, side ? -0.5 - (c - 2) * 0.55 : 0.965, side ? 0.03 : 0.36, 0.27, side ? 0.36 : 0.03, off ? C.dark : C.lit, 0.3 + (side ? l + 1 : l) * 0.405); }
+      },
+      // Twenty parts of the spend: seventeen stay, three are saved
+      spend: function (saved, total) {
+        block(-1.5, -0.2, 2.6, 0.08, 2.6, C.mark); block(2.3, 0.6, 2.6, 0.08, 2.6, C.mark);
+        for (var i = 0; i < total; i++) { var off = i >= total - saved; round(off ? 2.3 : -1.5, off ? 0.6 : -0.2, 2.1, 0.155, off ? C.blue : C.pale, 0.08 + (off ? i - total + saved : i) * 0.165); }
+      }
+    };
+
+    /* ----- Moving from one scene to the next ----- */
+    var clock = 0, born = -9, name = '', view = { az: 0 }, still = false, SPAN = 1.15;
+    function write(arr, i, p) { var o = i * STRIDE; arr[o] = p.x; arr[o + 1] = p.y; arr[o + 2] = p.z; arr[o + 3] = p.w; arr[o + 4] = p.h; arr[o + 5] = p.d; arr[o + 6] = p.ry; arr[o + 7] = p.rx; arr[o + 8] = p.c.r; arr[o + 9] = p.c.g; arr[o + 10] = p.c.b; arr[o + 11] = p.turn ? 1 : 0; }
+    function show(spec, instant) {
+      if (spec === name && !instant) return;
+      name = spec; out = [[], [], []];
+      C.lit = themeIsLight() ? C.blue.clone().multiplyScalar(1.4) : new THREE.Color(0x8DB8FF).multiplyScalar(2.2);
+      var a = spec.split(' '); SCENES[a[0]](Number(a[1]), Number(a[2]));
+      pools.forEach(function (P, q) {
+        var list = out[q]; P.list = list; P.from.set(P.now); P.was = P.used;
+        for (var i = 0; i < P.n; i++) {
+          var o = i * STRIDE, p = list[i];
+          if (p) {
+            write(P.to, i, p); if (q === 0) kind.array[i] = p.k;
+            if (P.from[o + 3] < 0.002) { for (var j = 0; j < STRIDE; j++) P.from[o + j] = P.to[o + j]; P.from[o + 1] += 1.6; P.from[o + 3] = P.from[o + 4] = P.from[o + 5] = 0; }
+            P.wait[i] = 0.34 * (p.x + 4.8) / 9.6 + 0.10 * (p.z + 3) / 6 + 0.10 * Math.min(1, p.y / 3);
+          } else { for (j = 0; j < STRIDE; j++) P.to[o + j] = P.from[o + j]; P.to[o + 1] = 0; P.to[o + 3] = P.to[o + 4] = P.to[o + 5] = 0; P.wait[i] = 0.2 * (i % 17) / 17; }
+        }
+        P.settled = false; P.used = list.length; P.mesh.count = Math.max(P.was, P.used);
+      });
+      kind.needsUpdate = true;
+      born = instant ? clock - 9 : clock;
+      stage.requestRender();
+    }
+    var o = { x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, ry: 0 }, mat = new THREE.Matrix4(), rot = new THREE.Euler(), quat = new THREE.Quaternion(), pos = new THREE.Vector3(), size = new THREE.Vector3();
+    var WHEEL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+    function place() {
+      var age = clock - born;
+      pools.forEach(function (P) {
+        var m = P.mesh, col = m.instanceColor.array, moving = age < SPAN + 0.7;
+        if (!moving && P.was > P.used) { P.was = 0; m.count = P.used; }
+        for (var i = 0; i < m.count; i++) {
+          var k = i * STRIDE, T = P.to, F = P.from, N = P.now, p = P.list[i];
+          if (!moving && !(p && p.live) && P.settled) continue;
+          o.x = T[k]; o.y = T[k + 1]; o.z = T[k + 2]; o.w = T[k + 3]; o.h = T[k + 4]; o.d = T[k + 5]; o.ry = T[k + 6];
+          if (p && p.live) p.live(o, p, still ? 1.2 : clock);
+          var t = clamp((age - P.wait[i]) / SPAN, 0, 1), e = t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+          var lift = Math.sin(Math.PI * e) * (p && F[k + 3] > 0.002 ? 0.7 : 0);
+          N[k] = lerp(F[k], o.x, e); N[k + 1] = lerp(F[k + 1], o.y, e) + lift; N[k + 2] = lerp(F[k + 2], o.z, e);
+          N[k + 3] = lerp(F[k + 3], o.w, e); N[k + 4] = lerp(F[k + 4], o.h, e); N[k + 5] = lerp(F[k + 5], o.d, e); N[k + 6] = lerp(F[k + 6], o.ry, e); N[k + 7] = lerp(F[k + 7], T[k + 7], e);
+          for (var j = 8; j < 11; j++) { N[k + j] = lerp(F[k + j], T[k + j], e); col[i * 3 + j - 8] = N[k + j]; }
+          N[k + 11] = T[k + 11];
+          pos.set(N[k], N[k + 1], N[k + 2]); size.set(Math.max(1e-4, N[k + 3]), Math.max(1e-4, N[k + 4]), Math.max(1e-4, N[k + 5]));
+          if (N[k + 11] && N[k + 7] > 1.5) quat.copy(WHEEL); else quat.setFromEuler(rot.set(N[k + 7], N[k + 6], 0));
+          m.setMatrixAt(i, mat.compose(pos, quat, size));
+        }
+        P.settled = !moving;
+        m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+      });
+    }
+
+    var turn = dragToTurn(host, stage, { az: 0.7, down: -0.25, up: 0.45 });
+    stage.update = function (dt) {
+      still = reducedMotion(); if (!still) clock += dt;
+      turn.step(dt, still); place();
+      var az = 0.5 + turn.az + (still ? 0 : Math.sin(clock * 0.22) * 0.07 + turn.leanX * 0.10), el = 0.56 + turn.el + (still ? 0 : turn.leanY * 0.05);
+      var asp = camera.aspect, dist = Math.max(17.5, 26.4 / Math.max(0.5, asp));
+      camera.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist + 0.65, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(0, 0.65, 0);
+    };
+    stage.animating = function () { return !reducedMotion() || clock - born < 0; };
+    stage.resize();
+    window.addEventListener('themechange', function () { tone(); var n = name; name = ''; show(n, true); });
+    host.classList.add('is-ready');
+    return {
+      show: show,
+      arrive: function () { stage.resize(); stage.requestRender(); },
+      // Leaves a picture of the current scene in a plain canvas
+      still: function (cv) { var g = renderer.domElement; cv.width = g.width; cv.height = g.height; renderer.render(scene, camera); cv.getContext('2d').drawImage(g, 0, 0); }
+    };
   }
 
   /* ---------- Projects: titles roll letter by letter, a small label follows the pointer over a dashboard,
@@ -4898,7 +5102,7 @@
   safely('liquid screen', initScreen);
   safely('project cards', initProjectCards);
   safely('sheets', initSheets);
-  safely('dot fields', initFields);
+  safely('operations', initOperations);
   safely('unfold', initUnfold);
   safely('route', initRoute);
   safely('stack', initStack);
