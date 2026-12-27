@@ -4873,7 +4873,7 @@
       still = reducedMotion(); if (!still) clock += dt;
       turn.step(dt, still); place();
       var az = 0.5 + turn.az + (still ? 0 : Math.sin(clock * 0.22) * 0.07 + turn.leanX * 0.10), el = 0.56 + turn.el + (still ? 0 : turn.leanY * 0.05);
-      var asp = camera.aspect, dist = Math.max(17.5, 26.4 / Math.max(0.5, asp));
+      var asp = camera.aspect, dist = Math.max(20.5, 26.4 / Math.max(0.5, asp));
       camera.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist + 0.65, Math.cos(az) * Math.cos(el) * dist); camera.lookAt(0, 0.65, 0);
     };
     stage.animating = function () { return !reducedMotion() || clock - born < 0; };
