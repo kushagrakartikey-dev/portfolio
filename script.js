@@ -720,67 +720,6 @@
     requestScrollFrame();
   }
 
-  /* ---------- Ambient light: one cool and one warm light behind the whole page. Each section sets where they
-     stand and how strong they are, and the page fades from one setting to the next with the scroll. Each picture is
-     drawn once, at 96 x 60 pixels, and stretched; scrolling only changes the opacity of one or two of them. ---------- */
-  function initAmbient() {
-    if (!document.createElement('canvas').getContext) return; // the still gradient in the stylesheet stays
-    var W = 96, H = 60, box = document.createElement('div');
-    box.className = 'ambient'; box.setAttribute('aria-hidden', 'true');
-    // cool x, y, strength, warm x, y, strength (as shares of the screen)
-    var SETTINGS = {
-      top: [0.74, 0.34, 1, 0.04, 1.02, 0.7], results: [0.10, 0.10, 0.8, 0.96, 0.72, 0.8], about: [0.06, 0.86, 0.95, 1.0, 0.16, 0.75],
-      experience: [0.04, 0.22, 0.75, 0.90, 0.80, 0.9], projects: [0.30, 0.46, 0.9, 1.0, 1.0, 0.7], skills: [0.92, 0.24, 0.9, 0.02, 0.92, 0.75],
-      strategy: [0.06, 0.08, 0.8, 0.96, 0.94, 0.95], industries: [0.80, 0.70, 0.8, 0.02, 0.04, 0.6], education: [0.96, 0.84, 0.85, 0.04, 0.22, 0.8], contact: [0.40, 0.95, 1, 0.98, 0.02, 0.7]
-    };
-    var CYCLE = ['top', 'about', 'experience', 'skills', 'strategy', 'education'], n = 0;
-    var places = Array.prototype.slice.call(document.querySelectorAll('main section, .site-footer')).filter(function (el) { return !el.parentElement.closest('section'); }).map(function (el) {
-      return { el: el, at: SETTINGS[el.id] || (el.classList.contains('results') ? SETTINGS.results : el.classList.contains('flow') ? SETTINGS.top : el.classList.contains('site-footer') ? SETTINGS.about : SETTINGS[CYCLE[n++ % CYCLE.length]]) };
-    });
-    var sheets = [];
-    places.forEach(function (p) {
-      var last = sheets[sheets.length - 1];
-      if (last && last.at === p.at) { p.sheet = last; return; }
-      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      p.sheet = { at: p.at, cv: cv, ctx: cv.getContext('2d', { alpha: false }), el: p.el, o: -1 };
-      sheets.push(p.sheet); box.appendChild(cv);
-    });
-    document.body.insertBefore(box, document.body.firstChild);
-    document.body.classList.add('has-ambient');
-    function draw(sheet) {
-      var k = sheet.at, img = sheet.ctx.createImageData(W, H), px = img.data, i = 0;
-      var light = themeIsLight(), wide = window.innerWidth / Math.max(1, window.innerHeight), a = Math.max(1, wide), b = Math.max(1, 1 / wide);
-      var B = light ? [245, 244, 241] : [8, 11, 18], C = light ? [-40, -21, 9] : [9, 33, 88], O = light ? [8, -14, -36] : [50, 19, 4];
-      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-        var u = (x + 0.5) / W, v = (y + 0.5) / H, cx = (u - k[0]) * a, cy = (v - k[1]) * b, wx = (u - k[3]) * a, wy = (v - k[4]) * b;
-        var c = k[2] * Math.exp(-(cx * cx + cy * cy) / 0.30), w = k[5] * Math.exp(-(wx * wx + wy * wy) / 0.26);
-        w *= 1 - 0.85 * Math.min(1, c); // where they meet, the cool light wins, so the mix never turns purple
-        px[i] = B[0] + C[0] * c + O[0] * w; px[i + 1] = B[1] + C[1] * c + O[1] * w; px[i + 2] = B[2] + C[2] * c + O[2] * w; px[i + 3] = 255; i += 4;
-      }
-      sheet.ctx.putImageData(img, 0, 0);
-    }
-    function again() { sheets.forEach(draw); }
-    again();
-    onScroll(function (vh) {
-      var mid = vh / 2, reach = vh * 0.45, still = reducedMotion(), on = [1], top = 0;
-      for (var i = 1; i < sheets.length; i++) {
-        on[i] = still ? 0 : smoothstep(mid + reach, mid - reach, sheets[i].el.getBoundingClientRect().top);
-        if (on[i] >= 1) top = i;
-      }
-      return function () {
-        sheets.forEach(function (s, i) {
-          var o = i < top ? 0 : Math.round(on[i] * 60) / 60; // a sheet that is fully covered is not drawn at all
-          if (o === s.o) return;
-          s.o = o; s.cv.style.opacity = o; s.cv.style.visibility = o ? '' : 'hidden';
-        });
-      };
-    });
-    var wait = 0;
-    window.addEventListener('themechange', again);
-    window.addEventListener('resize', function () { window.clearTimeout(wait); wait = window.setTimeout(again, 150); });
-    window.addEventListener('motionchange', requestScrollFrame);
-  }
-
   /* ---------- Display headings: split into words (letters for one-word headings) so each part can
      stand up in 3D as the heading is revealed. A visually hidden copy keeps the full text for
      assistive technology, with the footer's arrows read as commas; the split copy is aria-hidden. ---------- */
@@ -1168,13 +1107,11 @@
     render(value);
   }
 
-  /* ---------- Theme: light or dark. The page starts on the visitor's saved choice, else the system's
-     setting (set before first paint in the page head). The switch flips it, remembers it, and follows
-     the system again only while the visitor has not chosen. Where the browser supports it, the switch
-     cross-fades the whole page in full motion. ---------- */
+  /* ---------- Theme: the page opens dark, which is how it is designed to be seen; light is one click away
+     and the choice is remembered. Where the browser supports it, the switch cross-fades the whole page
+     in full motion. ---------- */
   function initThemeToggle() {
     var btn = document.querySelector('[data-theme-toggle]');
-    var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     function current() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
     function saved() {
       try { var t = window.localStorage.getItem('theme'); return t === 'light' || t === 'dark' ? t : null; }
@@ -1182,7 +1119,7 @@
     }
     function paintMeta(theme) {
       Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (m) {
-        m.setAttribute('content', theme === 'dark' ? '#080B12' : '#F5F4F1');
+        m.setAttribute('content', theme === 'dark' ? '#050506' : '#F4F4F2');
       });
     }
     function sync() {
@@ -1204,9 +1141,6 @@
       else swap();
     }
     if (saved()) paintMeta(current());
-    if (darkQuery && darkQuery.addEventListener) {
-      darkQuery.addEventListener('change', function (e) { if (!saved()) apply(e.matches ? 'dark' : 'light', false); });
-    }
     if (!btn) return;
     btn.hidden = false;
     sync();
@@ -2359,7 +2293,7 @@
       ringMat.opacity = 0.14 * smoothstep(0.4, 1.5, t);
       // The atmosphere brightens as the globe gathers
       var air = smoothstep(0.2, 1.6, t);
-      haloMat.uniforms.uStrength.value = 0.85 * air;
+      haloMat.uniforms.uStrength.value = 0.30 * air;
       rimMat.uniforms.uStrength.value = 0.9 * air;
 
       keys.forEach(function (key) {
@@ -3543,7 +3477,7 @@
       'void main(){',
       '  vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW);',
       '  float up = clamp((vP.y + uH * .5) / uH, 0., 1.);',
-      '  vec3 dark = mix(vec3(.018,.026,.045), vec3(.06,.085,.14), up) * (.75 + .5 * abs(n.x));',
+      '  vec3 dark = mix(vec3(.016,.017,.020), vec3(.058,.062,.072), up) * (.75 + .5 * abs(n.x));',
       '  vec3 pale = mix(vec3(.70,.74,.81), vec3(.93,.95,.98), up) * (.86 + .14 * abs(n.x));',
       '  vec3 col = mix(dark, pale, uLight);',
       '  if (abs(n.y) < .5) {',
@@ -3560,7 +3494,7 @@
       '    col += mix(blue, vec3(0.), uLight) * rise * .05;',
       '    col = mix(col, blue, uHot * .22);',
       '  } else { col = mix(col, mix(vec3(.30,.56,1.), vec3(.04,.33,.88), uLight), uOn * .85 + uHot * .15); }',
-      '  float rim = pow(1. - max(dot(n, v), 0.), 3.); col += rim * mix(vec3(.10,.18,.34), vec3(0.), uLight) * (.4 + uOn);',
+      '  float rim = pow(1. - max(dot(n, v), 0.), 3.); col += rim * mix(vec3(.13,.14,.16), vec3(0.), uLight) * (.4 + uOn);',
       '  gl_FragColor = vec4(col, 1.);',
       '}'].join('\n');
 
@@ -3595,13 +3529,13 @@
         'float plate(vec2 c){ vec2 d = abs(vG - c) - vec2(.92); float s = length(max(d, 0.)) + min(max(d.x, d.y), 0.); return s; }',
         'void main(){',
         '  float fade = 1. - smoothstep(2.6, 9., length(vG));',
-        '  vec3 blue = mix(vec3(.22,.47,1.), vec3(.04,.33,.88), uLight);',
+        '  vec3 blue = mix(vec3(.62,.66,.74), vec3(.04,.33,.88), uLight);',
         '  float a = line(vG * 2., 1.1) * .20 * fade + line(vG * .5, 1.2) * .14 * fade;',
         '  vec2 c[4]; c[0] = vec2(-1.75, 1.75); c[1] = vec2(1.75, 1.75); c[2] = vec2(1.75, -1.75); c[3] = vec2(-1.75, -1.75);',
         '  float on[4]; on[0] = uDist.x; on[1] = uDist.y; on[2] = uDist.z; on[3] = uDist.w;',
         '  for (int i = 0; i < 4; i++) { float s = plate(c[i]); float px = fwidth(s);',
         '    a = max(a, (1. - smoothstep(0., px * 1.6, abs(s))) * (.25 + .75 * on[i]));',
-        '    a = max(a, on[i] * .34 * exp(-max(s, 0.) * 1.7) * fade);',
+        '    ',
         '    float ring = fract(uTime * .22); a = max(a, on[i] * (1. - smoothstep(0., px * 2.5, abs(s - ring * 1.7))) * (1. - ring) * .7); }',
         '  gl_FragColor = vec4(blue, a * mix(1., .8, uLight));',
         '}'].join('\n')
@@ -4488,8 +4422,8 @@
       '    vec3 g = mix(textureLod(uA, q, uLod).rgb, textureLod(uB, q, uLod).rgb, uMix);',
       '    vec2 e = (uView * .5 - abs(vPx)) / uPad; float edge = smoothstep(0., 1., clamp(min(e.x, e.y), 0., 1.));',
       '    float a = exp(-d / (uPad * .42)) * edge * (1. - uIn);',
-      '    float lum = dot(g, vec3(.3, .6, .1)); g = mix(g, vec3(.32, .55, 1.) * (lum + .12), .55);',
-      '    if (uLight > .5) { o = vec4(vec3(.05, .13, .32) * a * .26, a * .26); } else { a *= .34; o = vec4(g * a, a * .6); }',
+      '    float lum = dot(g, vec3(.3, .6, .1)); g = mix(g, vec3(lum), .75);',
+      '    if (uLight > .5) { o = vec4(vec3(.03, .035, .045) * a * .16, a * .16); } else { a *= .07; o = vec4(g * a, a * .6); }',
       '    return;',
       '  }',
       '  vec2 px = (vQ - .5) * uSize; float mask = 1. - smoothstep(-.8, .8, bx(px, uSize * .5, uR));',
@@ -4684,15 +4618,12 @@
     key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
     scene.add(key);
 
-    // A warm light from behind on the right answers the page's own warm light
-    var warm = new THREE.DirectionalLight(0xFF8442, 0.9); warm.position.set(8, 1.1, -3.5); scene.add(warm);
-
     // The base every scene stands on
     var PW = 9.6, PD = 6.6, r = 0.55, sh = new THREE.Shape(), a = PW / 2, b = PD / 2;
     sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
     var baseGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 12 });
     baseGeo.rotateX(-Math.PI / 2); baseGeo.translate(0, -0.31, 0);
-    var baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
+    var baseMat = new THREE.MeshPhysicalMaterial({ roughness: 0.62, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.5, envMapIntensity: 0.32 });
     var base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true; scene.add(base);
 
     /* Parts. The block keeps the same fine bevel at every size: its vertices carry the corner and the inset
@@ -4757,8 +4688,8 @@
       var light = themeIsLight();
       function c(d, l) { return new THREE.Color(light ? l : d); }
       C.blue = c(0x1763F5, 0x0A55E0); C.hot = c(0xFF5F14, 0xFF5A0A); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A); C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x39414E, 0xB4BCC8);
-      baseMat.color.copy(c(0x161D2B, 0xCFCDC9));
-      key.intensity = light ? 1.9 : 1.45; warm.intensity = light ? 0.35 : 0.9;
+      baseMat.color.copy(c(0x0D0E10, 0xCFCFCD));
+      key.intensity = light ? 1.9 : 1.45;
     }
     tone();
 
@@ -5139,7 +5070,6 @@
 
   /* ---------- Boot ---------- */
   safely('theme', initThemeToggle);
-  safely('ambient light', initAmbient);
   safely('smooth scroll', initSmoothScroll);
   safely('header', initHeader);
   safely('menu', initMenu);

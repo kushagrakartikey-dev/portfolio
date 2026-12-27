@@ -2939,8 +2939,8 @@ html[data-motion="reduced"]::view-transition-new(*) { animation: none !important
 
 html[data-theme="light"] {
   color-scheme: light;
-  --t-bg: #F5F4F1;
-  --t-bg-deep: #EAE8E3;
+  --t-bg: #F4F4F2;
+  --t-bg-deep: #E8E8E5;
   --t-text: #0B0C0E;
   --t-text-soft: #3A3D43;
   --t-text-muted: #5E626A;
@@ -2957,7 +2957,7 @@ html[data-theme="light"] {
   --t-blur: blur(24px) saturate(185%);
   --t-menu: rgba(248, 249, 251, 0.985);
   --t-glint: rgba(255, 255, 255, 0.95);
-  --t-solid: #FAF9F7;
+  --t-solid: #F9F9F8;
   --t-edge: rgba(11, 12, 14, 0.08);
   --t-edge-strong: rgba(11, 12, 14, 0.16);
   --t-shadow: 0 1px 2px rgba(11, 12, 14, 0.04), 0 14px 34px -16px rgba(11, 12, 14, 0.16);
@@ -2969,7 +2969,7 @@ html[data-theme="light"] {
   --t-track-strong: rgba(11, 12, 14, 0.18);
   --t-metal: linear-gradient(115deg, #0B0C0E 0%, #2D3036 45%, #6B7078 100%);
   --t-glow-a: rgba(255, 255, 255, 1);
-  --t-glow-b: rgba(150, 178, 224, 0.72);
+  --t-glow-b: transparent;
   --t-glow-c: rgba(196, 205, 222, 0.85);
   --t-glow-d: rgba(0, 96, 204, 0.16);
 }
@@ -2977,8 +2977,8 @@ html[data-theme="dark"],
 html[data-theme="light"].head-on-dark .site-header,
 html[data-theme="light"].rail-on-dark .rail {
   color-scheme: dark;
-  --t-bg: #080B12;
-  --t-bg-deep: #04060A;
+  --t-bg: #050506;
+  --t-bg-deep: #020203;
   --t-text: #F4F5F7;
   --t-text-soft: #C3C6CC;
   --t-text-muted: #8F949C;
@@ -2995,7 +2995,7 @@ html[data-theme="light"].rail-on-dark .rail {
   --t-blur: blur(26px) saturate(170%);
   --t-menu: rgba(17, 18, 21, 0.985);
   --t-glint: rgba(255, 255, 255, 0.16);
-  --t-solid: #0F131C;
+  --t-solid: #0C0D10;
   --t-edge: rgba(255, 255, 255, 0.09);
   --t-edge-strong: rgba(255, 255, 255, 0.18);
   --t-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 46px -24px rgba(0, 0, 0, 0.85);
@@ -3007,7 +3007,7 @@ html[data-theme="light"].rail-on-dark .rail {
   --t-track-strong: rgba(255, 255, 255, 0.2);
   --t-metal: linear-gradient(115deg, #FFFFFF 0%, #D3D6DB 45%, #8B9098 100%);
   --t-glow-a: rgba(120, 160, 225, 0.17);
-  --t-glow-b: rgba(255, 255, 255, 0.06);
+  --t-glow-b: transparent;
   --t-glow-c: rgba(76, 157, 255, 0.12);
   --t-glow-d: rgba(150, 175, 230, 0.08);
 }
@@ -3038,25 +3038,11 @@ html[data-theme] :is(.hero, #about, #strategy, #education, .projects-section, .s
 }
 html[data-theme] ::selection { background: var(--t-accent-soft); }
 
-/* Ambient light behind the glass: three soft pools that drift very slowly, plus fine grain */
-html[data-theme] body::before {
-  content: "";
-  position: fixed;
-  inset: -20vmax;
-  z-index: -2;
-  background:
-    radial-gradient(38vmax 30vmax at 22% 18%, var(--t-glow-a), transparent 70%),
-    radial-gradient(34vmax 28vmax at 82% 12%, var(--t-glow-b), transparent 72%),
-    radial-gradient(44vmax 32vmax at 60% 88%, var(--t-glow-c), transparent 72%),
-    radial-gradient(26vmax 22vmax at 8% 64%, var(--t-glow-d), transparent 70%),
-    var(--t-bg);
-  pointer-events: none;
-}
-@keyframes ambient {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(-3vmax, 2vmax, 0) scale(1.05); }
-  100% { transform: translate3d(2vmax, -2vmax, 0) scale(1.02); }
-}
+/* The ground: near black, with one neutral light falling off from the top of the screen and the corners
+   left darker. No colour in it, and nothing moves. Fine grain keeps the fall-off from banding. */
+html[data-theme] body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: var(--t-ground); pointer-events: none; }
+html[data-theme="dark"] { --t-ground: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.6) 100%), radial-gradient(80% 60% at 50% -14%, rgba(255, 255, 255, 0.022), transparent 72%), #050506; }
+html[data-theme="light"] { --t-ground: radial-gradient(90% 70% at 50% -12%, #FFFFFF, transparent 72%), #F4F4F2; }
 html[data-theme] body::after {
   content: "";
   position: fixed;
@@ -3067,11 +3053,6 @@ html[data-theme] body::after {
   pointer-events: none;
 }
 html[data-theme="dark"] body::after { opacity: 0.05; }
-/* With scripts on, the light is drawn by initAmbient and moves with the page */
-.ambient { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-.ambient canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-html[data-theme] body.has-ambient::before { content: none; }
-@media (prefers-contrast: more), (forced-colors: active), print { .ambient { display: none; } }
 html[data-theme] .hero::before { background: radial-gradient(40% 46% at 72% 42%, var(--t-glow-b), transparent 74%); }
 html[data-theme] .contact__grid::before { background: radial-gradient(40% 46% at 18% 18%, var(--t-glow-b), transparent 72%); }
 html[data-theme] .case-hero::before { background: radial-gradient(42% 50% at 78% 30%, var(--t-glow-b), transparent 75%); }
@@ -3791,15 +3772,13 @@ html[data-theme] .site-header .nav { view-transition-name: site-nav; }
   clip-path: inset(20px clamp(14px, 5vw, 72px) round 36px);
   color: #F4F6F9;
   background:
-    radial-gradient(58% 70% at 22% 22%, rgba(38, 96, 226, 0.42) 0%, transparent 72%),
-    radial-gradient(48% 60% at 92% 92%, rgba(222, 96, 34, 0.30) 0%, transparent 72%),
-    linear-gradient(180deg, #131B2C 0%, #0A0E17 100%);
+    radial-gradient(64% 58% at 50% 40%, #1A1C20 0%, transparent 76%),
+    linear-gradient(180deg, #0C0D10 0%, #070809 100%);
 }
 html[data-theme="dark"] .flow__stage {
   background:
-    radial-gradient(58% 70% at 22% 22%, rgba(44, 104, 238, 0.46) 0%, transparent 72%),
-    radial-gradient(48% 60% at 92% 92%, rgba(226, 100, 36, 0.32) 0%, transparent 72%),
-    linear-gradient(180deg, #172136 0%, #0C111C 100%);
+    radial-gradient(64% 58% at 50% 40%, #1C1E23 0%, transparent 76%),
+    linear-gradient(180deg, #0E0F12 0%, #08090B 100%);
 }
 .flow__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; }
 .flow__canvas.is-ready { opacity: 1; }
@@ -3907,7 +3886,7 @@ html[data-theme] .projects-section { --t-solid: #171A20; }
 /* ==========================================================================
    24. Open type, one visual per screen, and motion that carries it
    ========================================================================== */
-html[data-theme] { --paint-blue: #0A55E0; --paint-white: #DDE1E8; --paint-steel: #525B69; --paint-graphite: #1A2130; --paint-signal: #FF6B1F; }
+html[data-theme] { --paint-blue: #0A55E0; --paint-white: #DDE1E8; --paint-steel: #525B69; --paint-graphite: #15171B; --paint-signal: #FF6B1F; }
 
 /* ---------- Results: three readings side by side, in open type ---------- */
 .results .ledger { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(1.75rem, 3.6vw, 4rem); }
@@ -4142,8 +4121,8 @@ html[data-theme] .project .tags li { padding: 0; background: none; border: 0; bo
 
 /* ---------- Glass belongs to what floats: the header, the rail and the menus. Content sits on flat,
    quiet surfaces, so the page is read rather than looked at ---------- */
-html[data-theme="light"] { --t-surface: rgba(255, 255, 255, 0.72); }
-html[data-theme="dark"] { --t-surface: rgba(17, 24, 40, 0.66); }
+html[data-theme="light"] { --t-surface: #FFFFFF; }
+html[data-theme="dark"] { --t-surface: #0B0C0F; }
 html[data-theme] main :is(.chips li, .tool-list li, .about__place, .booking, .case-facts li, .case-panel, .tradeoff, .yard__stage, .strategy-prism__stage, .industries-model__stage) {
   background: var(--t-surface); border: 1px solid var(--t-edge); box-shadow: none;
 }
@@ -4173,14 +4152,14 @@ html[data-theme] .themes > .theme {
   padding: clamp(1.5rem, 2.8vw, 2.75rem);
   border: 0;
   border-radius: 20px;
-  background: radial-gradient(95% 140% at 0% 0%, #2C74FF 0%, transparent 60%), linear-gradient(160deg, #0F5BEA, #0740B4);
+  background: linear-gradient(165deg, #0E58E4, #0A4BC8);
   box-shadow: 0 -18px 50px -30px rgba(0, 0, 0, 0.6);
   color: #FFFFFF;
   transform-origin: 50% 0;
 }
-html[data-theme] .themes > .theme:nth-child(2) { --text: #0B0C0E; --text-soft: #2C3037; --text-muted: #40454D; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.2); background: radial-gradient(90% 130% at 100% 100%, #F6D9C6 0%, transparent 58%), linear-gradient(160deg, #F3F3F2, #D5DCE8); color: #0B0C0E; }
-html[data-theme] .themes > .theme:nth-child(3) { background: radial-gradient(90% 130% at 0% 0%, #2B3A5C 0%, transparent 62%), #131927; }
-html[data-theme] .themes > .theme:nth-child(4) { --text: #0B0C0E; --text-soft: #1B1D21; --text-muted: #24262B; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.24); background: radial-gradient(95% 140% at 0% 0%, #FF9A5C 0%, transparent 60%), linear-gradient(160deg, #FF7A33, #F0610F); color: #0B0C0E; }
+html[data-theme] .themes > .theme:nth-child(2) { --text: #0B0C0E; --text-soft: #2C3037; --text-muted: #40454D; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.2); background: linear-gradient(165deg, #EDEEF0, #DADDE2); color: #0B0C0E; }
+html[data-theme] .themes > .theme:nth-child(3) { background: linear-gradient(165deg, #1B1D22, #121317); }
+html[data-theme] .themes > .theme:nth-child(4) { --text: #0B0C0E; --text-soft: #1B1D21; --text-muted: #24262B; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.24); background: linear-gradient(165deg, #FF7029, #F2620F); color: #0B0C0E; }
 html[data-theme] .themes .theme__icon { grid-column: 1; width: 1.75rem; height: 1.75rem; stroke: currentColor; color: inherit; }
 .themes .theme__title { grid-column: 1; max-width: 12em; font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.625rem); font-weight: 500; letter-spacing: -0.042em; line-height: 1.08; }
 .themes .theme__principle { grid-column: 1; align-self: end; margin-top: 2rem; max-width: 25rem; font-size: 1.0625rem; line-height: 1.5; }
@@ -4282,7 +4261,7 @@ html[data-theme] .certs .cert__go { position: absolute; right: 1.35rem; top: 1.3
 html[data-theme] .contact__grid {
   --t-text: #FFFFFF; --t-text-soft: rgba(255, 255, 255, 0.94); --t-text-muted: rgba(255, 255, 255, 0.9); --t-accent: #FFFFFF;
   --t-edge: rgba(255, 255, 255, 0.2); --t-edge-strong: rgba(255, 255, 255, 0.42); --t-rim: rgba(255, 255, 255, 0.4); --t-rim-soft: rgba(255, 255, 255, 0.2);
-  --t-glass: rgba(255, 255, 255, 0.06); --t-glass-hi: rgba(255, 255, 255, 0.1); --t-sheen: rgba(255, 255, 255, 0.06); --t-solid: #0849C4;
+  --t-glass: rgba(255, 255, 255, 0.06); --t-glass-hi: rgba(255, 255, 255, 0.1); --t-sheen: rgba(255, 255, 255, 0.06); --t-solid: #0E0F12;
   --t-btn-bg: #FFFFFF; --t-btn-fg: #0B0C0E; --t-btn-hover: #EAF0FF; --t-shadow: none;
   --text: #FFFFFF; --text-soft: var(--t-text-soft); --text-muted: var(--t-text-muted); --blue: #FFFFFF;
   width: 100%;
@@ -4292,10 +4271,11 @@ html[data-theme] .contact__grid {
   align-items: end;
   padding: calc(var(--nav-h) + 3rem) max(var(--gutter), (100% - var(--maxw)) / 2 + var(--gutter)) clamp(3rem, 6vw, 5rem);
   border: 0; border-radius: 0; box-shadow: none;
-  background: radial-gradient(70% 90% at 12% 0%, #2B73FF 0%, transparent 65%), radial-gradient(80% 90% at 100% 100%, #052C86 0%, transparent 70%), linear-gradient(160deg, #0D58E6, #0743BC);
+  background: #0A0A0C;
   color: #FFFFFF;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
-html[data-theme] .contact__grid::before { background: radial-gradient(45% 60% at 85% 8%, rgba(120, 170, 255, 0.35), transparent 72%); }
+html[data-theme] .contact__grid::before { background: none; }
 .contact__lead { display: contents; }
 .contact__lead > * { grid-column: 1 / -1; }
 .contact__lead .section-title { font-size: clamp(2.75rem, 1.5rem + 4.2vw, 5.75rem); letter-spacing: -0.055em; line-height: 0.98; }
@@ -4425,6 +4405,46 @@ html[data-theme] .flight .industry { grid-template-columns: minmax(0, 1fr); gap:
 }
 .no-js .flight .industries-model, .flight .industries-model:has(.is-unavailable) { display: none; }
 .no-js .flight .sector-groups, .flight:has(.is-unavailable) .sector-groups { padding-block: 0; }
+
+/* ==========================================================================
+   26. Black room: one structure for every section, and nothing lit but the work
+   ========================================================================== */
+
+/* ---------- Every section opens the same way: a hairline, the title under it, the intro on the right ---------- */
+main > .section:not(.contact) > .container:has(.section-title) { position: relative; padding-top: clamp(1.5rem, 2.4vw, 2.25rem); }
+main > .section:not(.contact) > .container:has(.section-title)::before { content: ""; position: absolute; top: 0; left: var(--gutter); right: var(--gutter); height: 1px; background: var(--t-edge-strong); }
+html[data-theme] .section-title::after { content: none; }
+.section-head { max-width: none; }
+.section-intro { max-width: 34rem; }
+@media (min-width: 900px) {
+  .section-head--split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2rem, 5vw, 5rem); align-items: end; }
+}
+
+/* ---------- Floating controls: black glass with one fine edge, no sheen ---------- */
+html[data-theme="dark"] :is(.site-header .nav, .rail__inner), html.head-on-dark .site-header .nav, html.rail-on-dark .rail__inner {
+  background: rgba(12, 12, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+}
+html[data-theme="dark"] .site-header.is-scrolled .nav, html[data-theme="dark"] .rail:is(:hover, :focus-within, .is-dragging) .rail__inner { box-shadow: 0 18px 40px -20px #000; }
+html[data-theme="dark"] .rail__thumb, html.rail-on-dark .rail__thumb { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+html[data-theme="dark"] .rail__link.is-under .rail__icon, html.rail-on-dark .rail__link.is-under .rail__icon { color: #FFFFFF; }
+html[data-theme="dark"] .rail__list li.is-passed:not(:last-child)::after { background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0 3px, transparent 3px 6px); }
+
+html[data-theme] .industries-head .section-intro { margin-top: 1.25rem; }
+#experience .role:first-of-type { border-top: 0; padding-top: 0; }
+
+/* ---------- Timeline: a plain line, no glow ---------- */
+html[data-theme] .timeline__fill { background: var(--t-text-muted); }
+html[data-theme] .timeline__head { box-shadow: none; }
+
+/* ---------- Strategy: shorter cards, so each one is read whole ---------- */
+@media (min-width: 900px) { html[data-theme] .themes > .theme { min-height: min(40vh, 20rem); border-radius: 14px; } }
+
+/* ---------- Contact: a black room with one blue action ---------- */
+html[data-theme] .contact__grid .contact__signal { opacity: 0.3; filter: grayscale(1); }
+html[data-theme] main .contact__grid :is(.booking, .contact-link:not(.contact-link--accent)) { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.12); }
+html[data-theme] .contact__grid .booking .btn--accent { background: var(--paint-blue); color: #FFFFFF; }
 
 /* 21. Print: light paper, no scenes, everything visible */
 @media print {
