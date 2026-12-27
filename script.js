@@ -720,6 +720,67 @@
     requestScrollFrame();
   }
 
+  /* ---------- Ambient light: one cool and one warm light behind the whole page. Each section sets where they
+     stand and how strong they are, and the page fades from one setting to the next with the scroll. Each picture is
+     drawn once, at 96 x 60 pixels, and stretched; scrolling only changes the opacity of one or two of them. ---------- */
+  function initAmbient() {
+    if (!document.createElement('canvas').getContext) return; // the still gradient in the stylesheet stays
+    var W = 96, H = 60, box = document.createElement('div');
+    box.className = 'ambient'; box.setAttribute('aria-hidden', 'true');
+    // cool x, y, strength, warm x, y, strength (as shares of the screen)
+    var SETTINGS = {
+      top: [0.74, 0.34, 1, 0.04, 1.02, 0.7], results: [0.10, 0.10, 0.8, 0.96, 0.72, 0.8], about: [0.06, 0.86, 0.95, 1.0, 0.16, 0.75],
+      experience: [0.04, 0.22, 0.75, 0.90, 0.80, 0.9], projects: [0.30, 0.46, 0.9, 1.0, 1.0, 0.7], skills: [0.92, 0.24, 0.9, 0.02, 0.92, 0.75],
+      strategy: [0.06, 0.08, 0.8, 0.96, 0.94, 0.95], industries: [0.80, 0.70, 0.8, 0.02, 0.04, 0.6], education: [0.96, 0.84, 0.85, 0.04, 0.22, 0.8], contact: [0.40, 0.95, 1, 0.98, 0.02, 0.7]
+    };
+    var CYCLE = ['top', 'about', 'experience', 'skills', 'strategy', 'education'], n = 0;
+    var places = Array.prototype.slice.call(document.querySelectorAll('main section, .site-footer')).filter(function (el) { return !el.parentElement.closest('section'); }).map(function (el) {
+      return { el: el, at: SETTINGS[el.id] || (el.classList.contains('results') ? SETTINGS.results : el.classList.contains('flow') ? SETTINGS.top : el.classList.contains('site-footer') ? SETTINGS.about : SETTINGS[CYCLE[n++ % CYCLE.length]]) };
+    });
+    var sheets = [];
+    places.forEach(function (p) {
+      var last = sheets[sheets.length - 1];
+      if (last && last.at === p.at) { p.sheet = last; return; }
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      p.sheet = { at: p.at, cv: cv, ctx: cv.getContext('2d', { alpha: false }), el: p.el, o: -1 };
+      sheets.push(p.sheet); box.appendChild(cv);
+    });
+    document.body.insertBefore(box, document.body.firstChild);
+    document.body.classList.add('has-ambient');
+    function draw(sheet) {
+      var k = sheet.at, img = sheet.ctx.createImageData(W, H), px = img.data, i = 0;
+      var light = themeIsLight(), wide = window.innerWidth / Math.max(1, window.innerHeight), a = Math.max(1, wide), b = Math.max(1, 1 / wide);
+      var B = light ? [245, 244, 241] : [8, 11, 18], C = light ? [-40, -21, 9] : [9, 33, 88], O = light ? [8, -14, -36] : [50, 19, 4];
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var u = (x + 0.5) / W, v = (y + 0.5) / H, cx = (u - k[0]) * a, cy = (v - k[1]) * b, wx = (u - k[3]) * a, wy = (v - k[4]) * b;
+        var c = k[2] * Math.exp(-(cx * cx + cy * cy) / 0.30), w = k[5] * Math.exp(-(wx * wx + wy * wy) / 0.26);
+        w *= 1 - 0.85 * Math.min(1, c); // where they meet, the cool light wins, so the mix never turns purple
+        px[i] = B[0] + C[0] * c + O[0] * w; px[i + 1] = B[1] + C[1] * c + O[1] * w; px[i + 2] = B[2] + C[2] * c + O[2] * w; px[i + 3] = 255; i += 4;
+      }
+      sheet.ctx.putImageData(img, 0, 0);
+    }
+    function again() { sheets.forEach(draw); }
+    again();
+    onScroll(function (vh) {
+      var mid = vh / 2, reach = vh * 0.45, still = reducedMotion(), on = [1], top = 0;
+      for (var i = 1; i < sheets.length; i++) {
+        on[i] = still ? 0 : smoothstep(mid + reach, mid - reach, sheets[i].el.getBoundingClientRect().top);
+        if (on[i] >= 1) top = i;
+      }
+      return function () {
+        sheets.forEach(function (s, i) {
+          var o = i < top ? 0 : Math.round(on[i] * 60) / 60; // a sheet that is fully covered is not drawn at all
+          if (o === s.o) return;
+          s.o = o; s.cv.style.opacity = o; s.cv.style.visibility = o ? '' : 'hidden';
+        });
+      };
+    });
+    var wait = 0;
+    window.addEventListener('themechange', again);
+    window.addEventListener('resize', function () { window.clearTimeout(wait); wait = window.setTimeout(again, 150); });
+    window.addEventListener('motionchange', requestScrollFrame);
+  }
+
   /* ---------- Display headings: split into words (letters for one-word headings) so each part can
      stand up in 3D as the heading is revealed. A visually hidden copy keeps the full text for
      assistive technology, with the footer's arrows read as commas; the split copy is aria-hidden. ---------- */
@@ -4616,6 +4677,9 @@
     key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025; key.shadow.radius = 4;
     scene.add(key);
 
+    // A warm light from behind on the right answers the page's own warm light
+    var warm = new THREE.DirectionalLight(0xFF8442, 0.9); warm.position.set(8, 1.1, -3.5); scene.add(warm);
+
     // The base every scene stands on
     var PW = 9.6, PD = 6.6, r = 0.55, sh = new THREE.Shape(), a = PW / 2, b = PD / 2;
     sh.moveTo(-a + r, -b); sh.lineTo(a - r, -b); sh.quadraticCurveTo(a, -b, a, -b + r); sh.lineTo(a, b - r); sh.quadraticCurveTo(a, b, a - r, b); sh.lineTo(-a + r, b); sh.quadraticCurveTo(-a, b, -a, b - r); sh.lineTo(-a, -b + r); sh.quadraticCurveTo(-a, -b, -a + r, -b);
@@ -4686,8 +4750,8 @@
       var light = themeIsLight();
       function c(d, l) { return new THREE.Color(light ? l : d); }
       C.blue = c(0x1763F5, 0x0A55E0); C.hot = c(0xFF5F14, 0xFF5A0A); C.pale = c(0xD3D9E3, 0xF4F6FA); C.steel = c(0x5C6675, 0x8D97A6); C.dark = c(0x12151B, 0x2A303A); C.frame = c(0x8390A3, 0x59636F); C.mark = c(0x39414E, 0xB4BCC8);
-      baseMat.color.copy(c(0x171C24, 0xC6CDD8));
-      key.intensity = light ? 1.9 : 1.45;
+      baseMat.color.copy(c(0x161D2B, 0xCFCDC9));
+      key.intensity = light ? 1.9 : 1.45; warm.intensity = light ? 0.35 : 0.9;
     }
     tone();
 
@@ -5068,6 +5132,7 @@
 
   /* ---------- Boot ---------- */
   safely('theme', initThemeToggle);
+  safely('ambient light', initAmbient);
   safely('smooth scroll', initSmoothScroll);
   safely('header', initHeader);
   safely('menu', initMenu);

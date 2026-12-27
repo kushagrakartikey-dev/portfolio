@@ -3030,7 +3030,8 @@ html[data-theme] :is(body, .site-header, .hero, .hero__globe, .section, #about, 
   --card-shadow: inset 0 1px 0 var(--t-rim), var(--t-shadow);
 }
 html[data-theme] { --accent-hover: var(--t-btn-hover); background: var(--t-bg); }
-html[data-theme] body { background: var(--t-bg); color: var(--t-text); transition: background-color 400ms ease, color 400ms ease; }
+/* The root carries the ground colour; the body stays clear so the light behind it shows */
+html[data-theme] body { background: none; color: var(--t-text); transition: color 400ms ease; }
 html[data-theme] :is(.hero, #about, #strategy, #education, .projects-section, .site-footer, .case-section, .case-section--silver, .case-hero) {
   background: transparent;
   color: var(--t-text);
@@ -3066,6 +3067,11 @@ html[data-theme] body::after {
   pointer-events: none;
 }
 html[data-theme="dark"] body::after { opacity: 0.05; }
+/* With scripts on, the light is drawn by initAmbient and moves with the page */
+.ambient { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+.ambient canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+html[data-theme] body.has-ambient::before { content: none; }
+@media (prefers-contrast: more), (forced-colors: active), print { .ambient { display: none; } }
 html[data-theme] .hero::before { background: radial-gradient(40% 46% at 72% 42%, var(--t-glow-b), transparent 74%); }
 html[data-theme] .contact__grid::before { background: radial-gradient(40% 46% at 18% 18%, var(--t-glow-b), transparent 72%); }
 html[data-theme] .case-hero::before { background: radial-gradient(42% 50% at 78% 30%, var(--t-glow-b), transparent 75%); }
@@ -3785,13 +3791,15 @@ html[data-theme] .site-header .nav { view-transition-name: site-nav; }
   clip-path: inset(20px clamp(14px, 5vw, 72px) round 36px);
   color: #F4F6F9;
   background:
-    radial-gradient(60% 55% at 50% 42%, #2A303B 0%, transparent 72%),
-    linear-gradient(180deg, #14171D 0%, #0C0E12 100%);
+    radial-gradient(58% 70% at 22% 22%, rgba(38, 96, 226, 0.42) 0%, transparent 72%),
+    radial-gradient(48% 60% at 92% 92%, rgba(222, 96, 34, 0.30) 0%, transparent 72%),
+    linear-gradient(180deg, #131B2C 0%, #0A0E17 100%);
 }
 html[data-theme="dark"] .flow__stage {
   background:
-    radial-gradient(62% 58% at 50% 40%, #39414F 0%, transparent 74%),
-    linear-gradient(180deg, #1D222B 0%, #11141A 100%);
+    radial-gradient(58% 70% at 22% 22%, rgba(44, 104, 238, 0.46) 0%, transparent 72%),
+    radial-gradient(48% 60% at 92% 92%, rgba(226, 100, 36, 0.32) 0%, transparent 72%),
+    linear-gradient(180deg, #172136 0%, #0C111C 100%);
 }
 .flow__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; }
 .flow__canvas.is-ready { opacity: 1; }
@@ -4134,8 +4142,8 @@ html[data-theme] .project .tags li { padding: 0; background: none; border: 0; bo
 
 /* ---------- Glass belongs to what floats: the header, the rail and the menus. Content sits on flat,
    quiet surfaces, so the page is read rather than looked at ---------- */
-html[data-theme="light"] { --t-surface: #FFFFFF; }
-html[data-theme="dark"] { --t-surface: #101317; }
+html[data-theme="light"] { --t-surface: rgba(255, 255, 255, 0.72); }
+html[data-theme="dark"] { --t-surface: rgba(17, 24, 40, 0.66); }
 html[data-theme] main :is(.chips li, .tool-list li, .about__place, .booking, .case-facts li, .case-panel, .tradeoff, .yard__stage, .strategy-prism__stage, .industries-model__stage) {
   background: var(--t-surface); border: 1px solid var(--t-edge); box-shadow: none;
 }
@@ -4165,14 +4173,14 @@ html[data-theme] .themes > .theme {
   padding: clamp(1.5rem, 2.8vw, 2.75rem);
   border: 0;
   border-radius: 20px;
-  background: var(--paint-blue);
+  background: radial-gradient(95% 140% at 0% 0%, #2C74FF 0%, transparent 60%), linear-gradient(160deg, #0F5BEA, #0740B4);
   box-shadow: 0 -18px 50px -30px rgba(0, 0, 0, 0.6);
   color: #FFFFFF;
   transform-origin: 50% 0;
 }
-html[data-theme] .themes > .theme:nth-child(2) { --text: #0B0C0E; --text-soft: #2C3037; --text-muted: #40454D; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.2); background: var(--paint-white); color: #0B0C0E; }
-html[data-theme] .themes > .theme:nth-child(3) { background: var(--paint-graphite); }
-html[data-theme] .themes > .theme:nth-child(4) { --text: #0B0C0E; --text-soft: #1B1D21; --text-muted: #24262B; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.24); background: var(--paint-signal); color: #0B0C0E; }
+html[data-theme] .themes > .theme:nth-child(2) { --text: #0B0C0E; --text-soft: #2C3037; --text-muted: #40454D; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.2); background: radial-gradient(90% 130% at 100% 100%, #F6D9C6 0%, transparent 58%), linear-gradient(160deg, #F3F3F2, #D5DCE8); color: #0B0C0E; }
+html[data-theme] .themes > .theme:nth-child(3) { background: radial-gradient(90% 130% at 0% 0%, #2B3A5C 0%, transparent 62%), #131927; }
+html[data-theme] .themes > .theme:nth-child(4) { --text: #0B0C0E; --text-soft: #1B1D21; --text-muted: #24262B; --blue: #0B0C0E; --line: rgba(11, 12, 14, 0.24); background: radial-gradient(95% 140% at 0% 0%, #FF9A5C 0%, transparent 60%), linear-gradient(160deg, #FF7A33, #F0610F); color: #0B0C0E; }
 html[data-theme] .themes .theme__icon { grid-column: 1; width: 1.75rem; height: 1.75rem; stroke: currentColor; color: inherit; }
 .themes .theme__title { grid-column: 1; max-width: 12em; font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.625rem); font-weight: 500; letter-spacing: -0.042em; line-height: 1.08; }
 .themes .theme__principle { grid-column: 1; align-self: end; margin-top: 2rem; max-width: 25rem; font-size: 1.0625rem; line-height: 1.5; }
@@ -4255,7 +4263,7 @@ html[data-theme] .certs .cert {
   padding: 1.35rem 1.4rem;
   border: 0;
   border-radius: 5px;
-  background: linear-gradient(90deg, var(--rib) 0 3px, transparent 3px 13px, var(--lit) 13px 15px, transparent 15px) 0 0 / 22px 100%, var(--paint-blue);
+  background: linear-gradient(90deg, var(--rib) 0 3px, transparent 3px 13px, var(--lit) 13px 15px, transparent 15px) 0 0 / 22px 100%, linear-gradient(155deg, rgba(255, 255, 255, 0.16), transparent 45%, rgba(6, 10, 24, 0.20)), var(--paint-blue);
   box-shadow: inset 0 0 0 7px rgba(0, 0, 0, 0.12), inset 0 8px 0 rgba(255, 255, 255, 0.1);
   color: #FFFFFF;
 }
@@ -4284,7 +4292,7 @@ html[data-theme] .contact__grid {
   align-items: end;
   padding: calc(var(--nav-h) + 3rem) max(var(--gutter), (100% - var(--maxw)) / 2 + var(--gutter)) clamp(3rem, 6vw, 5rem);
   border: 0; border-radius: 0; box-shadow: none;
-  background: var(--paint-blue);
+  background: radial-gradient(70% 90% at 12% 0%, #2B73FF 0%, transparent 65%), radial-gradient(80% 90% at 100% 100%, #052C86 0%, transparent 70%), linear-gradient(160deg, #0D58E6, #0743BC);
   color: #FFFFFF;
 }
 html[data-theme] .contact__grid::before { background: radial-gradient(45% 60% at 85% 8%, rgba(120, 170, 255, 0.35), transparent 72%); }
@@ -4379,8 +4387,9 @@ html[data-motion="full"] .has-field .metric:not(.is-current) { opacity: 0.3; }
 @media (max-width: 899.98px) {
   html[data-theme] .role.has-field { display: block; }
   .has-field .role__body { display: block; }
-  .has-field .field { position: sticky; top: calc(var(--nav-h) + 0.25rem); z-index: 2; margin-top: 2rem; background: var(--t-bg); }
-  .has-field .field::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 1.75rem; background: linear-gradient(var(--t-bg), transparent); pointer-events: none; }
+  .has-field .field { position: sticky; top: calc(var(--nav-h) + 0.25rem); z-index: 2; margin-top: 2rem; }
+  /* A frosted sheet that fades out at its foot, so results pass under the model without a hard edge */
+  .has-field .field::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--gutter) * -1) -2.5rem -2.1rem; background: color-mix(in srgb, var(--t-bg) 70%, transparent); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); -webkit-mask-image: linear-gradient(#000 calc(100% - 3rem), transparent), linear-gradient(90deg, transparent, #000 1.75rem); mask-image: linear-gradient(#000 calc(100% - 3rem), transparent), linear-gradient(90deg, transparent, #000 1.75rem); -webkit-mask-composite: source-in; mask-composite: intersect; pointer-events: none; }
   .has-field .field__hold { position: static; }
   .field__view { height: 34vh; }
   .field__key { min-height: 3.1em; font-size: 0.8125rem; }
@@ -4410,7 +4419,7 @@ html[data-theme] .flight .industry { grid-template-columns: minmax(0, 1fr); gap:
   .flight .industries-model { height: 52vh; top: 0; z-index: 0; }
   html[data-theme] main .flight .industries-model__stage { -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 80%, transparent); }
   html[data-theme] .flight .sector-groups { padding-block: 50vh 6vh; }
-  html[data-theme] .flight .sector-group { width: auto; min-height: 0; margin-bottom: 52vh; padding-block: 1.25rem; background: var(--t-bg); }
+  html[data-theme] .flight .sector-group { width: auto; min-height: 0; margin-bottom: 52vh; padding-block: 1.25rem; }
   html[data-theme] .flight .sector-group:last-child { margin-bottom: 0; }
   .city-labels span { font-size: 0.6875rem; padding: 0.25rem 0.5rem; }
 }
